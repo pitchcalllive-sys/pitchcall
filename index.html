@@ -1,1 +1,37 @@
 
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PitchCall</title>
+  </head>
+  <body>
+    <div id="app">PitchCall loading...</div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+      import { getAuth } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+      import { getFirestore } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+      import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-analytics.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyDkhcLESCfXqq39bX5stx17lNv3BHZKiOQ",
+        authDomain: "pitchcall360.firebaseapp.com",
+        projectId: "pitchcall360",
+        storageBucket: "pitchcall360.firebasestorage.app",
+        messagingSenderId: "394439571099",
+        appId: "1:394439571099:web:ae8076d066f9126b96383e",
+        measurementId: "G-MPSHFMTP3M"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      isSupported().then((ok) => {
+        if (ok) getAnalytics(app);
+      });
+    </script>
+  </body>
+</html>
