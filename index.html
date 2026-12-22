@@ -1,18 +1,69 @@
-
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PitchCall</title>
+    <style>
+      * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+      body { margin: 0; background: #0f172a; color: #f8fafc; padding: 20px; }
+      .wrap { max-width: 520px; margin: 0 auto; background: #1e293b; border-radius: 14px; padding: 20px; }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      .status { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+      .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+      input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
+      button { padding: 10px 14px; border: 0; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
+      button.sec { background: #334155; color: #f8fafc; }
+      .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
+      .hide { display: none; }
+      .err { color: #f87171; font-size: 13px; margin-top: 8px; }
+    </style>
   </head>
   <body>
-    <div id="app">PitchCall loading...</div>
+    <div class="wrap">
+      <h1>PitchCall</h1>
+      <div id="status" class="status">Connecting to pitchcall360...</div>
+      <div id="err" class="err"></div>
+
+      <div id="authBox">
+        <div class="row"><input id="email" type="email" placeholder="Email" /></div>
+        <div class="row"><input id="password" type="password" placeholder="Password (6+ chars)" /></div>
+        <div class="row">
+          <button id="loginBtn" type="button">Sign In</button>
+          <button id="signupBtn" class="sec" type="button">Sign Up</button>
+        </div>
+      </div>
+
+      <div id="appBox" class="hide">
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <span id="userLabel" style="font-size: 13px;"></span>
+          <button id="logoutBtn" class="sec" type="button">Logout</button>
+        </div>
+        <div class="row"><textarea id="pitchInput" rows="3" placeholder="Write a pitch note..."></textarea></div>
+        <div class="row"><button id="saveBtn" type="button">Save Pitch</button></div>
+        <div id="list"></div>
+      </div>
+    </div>
 
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
-      import { getAuth } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
-      import { getFirestore } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        signOut
+      } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        query,
+        where,
+        orderBy,
+        onSnapshot,
+        serverTimestamp
+      } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
       import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-analytics.js";
 
       const firebaseConfig = {
@@ -25,12 +76,83 @@
         measurementId: "G-MPSHFMTP3M"
       };
 
+      const statusEl = document.getElementById("status");
+      const errEl = document.getElementById("err");
+      const authBox = document.getElementById("authBox");
+      const appBox = document.getElementById("appBox");
+      const userLabel = document.getElementById("userLabel");
+      const listEl = document.getElementById("list");
+
+      const showErr = (e) => { errEl.textContent = e?.message || String(e); };
+
+      window.addEventListener("error", (e) => showErr(e.message));
+      window.addEventListener("unhandledrejection", (e) => showErr(e.reason));
+
       const app = initializeApp(firebaseConfig);
       const auth = getAuth(app);
       const db = getFirestore(app);
+      isSupported().then((ok) => { if (ok) getAnalytics(app); }).catch(() => {});
 
-      isSupported().then((ok) => {
-        if (ok) getAnalytics(app);
+      let unsubDocs = null;
+
+      document.getElementById("loginBtn").onclick = async () => {
+        errEl.textContent = "";
+        try {
+          await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+        } catch (e) { showErr(e); }
+      };
+
+      document.getElementById("signupBtn").onclick = async () => {
+        errEl.textContent = "";
+        try {
+          await createUserWithEmailAndPassword(auth, email.value.trim(), password.value);
+        } catch (e) { showErr(e); }
+      };
+
+      document.getElementById("logoutBtn").onclick = () => signOut(auth);
+
+      document.getElementById("saveBtn").onclick = async () => {
+        errEl.textContent = "";
+        const text = pitchInput.value.trim();
+        const user = auth.currentUser;
+        if (!text || !user) return;
+        try {
+          await addDoc(collection(db, "pitches"), {
+            uid: user.uid,
+            text,
+            createdAt: serverTimestamp()
+          });
+          pitchInput.value = "";
+        } catch (e) { showErr(e); }
+      };
+
+      onAuthStateChanged(auth, (user) => {
+        if (unsubDocs) { unsubDocs(); unsubDocs = null; }
+        statusEl.textContent = `Connected: ${app.options.projectId}`;
+        if (!user) {
+          authBox.classList.remove("hide");
+          appBox.classList.add("hide");
+          listEl.innerHTML = "";
+          return;
+        }
+        authBox.classList.add("hide");
+        appBox.classList.remove("hide");
+        userLabel.textContent = user.email;
+
+        const q = query(
+          collection(db, "pitches"),
+          where("uid", "==", user.uid),
+          orderBy("createdAt", "desc")
+        );
+        unsubDocs = onSnapshot(q, (snap) => {
+          listEl.innerHTML = snap.docs.map((d) => {
+            const data = d.data();
+            const safe = (data.text || "").replace(/[&<>"']/g, (m) => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[m]));
+            return `<div class="card">${safe}</div>`;
+          }).join("");
+        }, showErr);
       });
     </script>
   </body>
