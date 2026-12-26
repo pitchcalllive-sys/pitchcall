@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yes/No Master Panel (Points Only)</title>
+  <title>Match Schedule & Yes/No Panel</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding: 14px; }
     .container { max-width: 520px; margin: 0 auto; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
     h1, h2, h3 { margin: 0 0 10px; }
-    .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
-    .open { background: #166534; color: #dcfce7; }
-    .locked { background: #9a3412; color: #ffedd5; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .open, .live { background: #166534; color: #dcfce7; }
+    .locked, .upcoming { background: #9a3412; color: #ffedd5; }
     .settled { background: #1e40af; color: #dbeafe; }
     .coins { font-size: 20px; font-weight: 800; color: #facc15; }
     input, select, button { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #475569; margin-top: 8px; font-size: 15px; }
@@ -27,63 +27,70 @@
     .small { font-size: 12px; color: #94a3b8; margin-top: 6px; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .hidden { display: none; }
-    .table-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+    .table-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+    .match-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 11px; margin-top: 8px; cursor: pointer; }
+    .match-item.active { border-color: #facc15; background: #172033; }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="card">
-      <div class="between">
-        <h2 style="margin:0;">🪙 Yes/No Panel</h2>
-        <span class="badge settled">Demo • Points Only</span>
-      </div>
-      <div class="small">Koi asli paisa nahi — sirf virtual coins.</div>
-    </div>
-
     <!-- Login View -->
     <div id="loginView" class="card">
       <h3>Login</h3>
-      <input id="loginUser" placeholder="Username (e.g. master)" />
-      <input id="loginPass" type="password" placeholder="Password (e.g. 1234)" />
+      <input id="loginUser" placeholder="Username" autocomplete="username" />
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" />
       <button onclick="login()">LOG IN</button>
-      <div class="small" style="margin-top:12px;">Quick Test Login (ek click):</div>
-      <div class="row">
-        <button class="sec" onclick="quickLogin('master','1234')">Master (Admin)</button>
-        <button class="sec" onclick="quickLogin('rahul','1111')">Player: rahul</button>
-      </div>
-      <div class="row">
-        <button class="sec" onclick="quickLogin('aman','2222')">Player: aman</button>
-        <button class="sec" onclick="resetDemo()">Reset Demo</button>
-      </div>
     </div>
 
     <!-- App View -->
     <div id="appView" class="hidden">
       <div class="card between">
         <div>
-          <div style="font-size:14px;color:#94a3b8;">Logged in as: <b id="curName" style="color:#fff;"></b> (<span id="curRole"></span>)</div>
+          <div style="font-size:14px;color:#94a3b8;"><b id="curName" style="color:#fff;"></b> (<span id="curRole"></span>)</div>
           <div class="coins" id="curCoins"></div>
         </div>
         <button class="sec" style="width:auto;margin:0;padding:8px 14px;" onclick="logout()">Logout</button>
       </div>
 
+      <!-- DAILY MATCH SCHEDULE -->
+      <div class="card">
+        <div class="between">
+          <h3 style="margin:0;">Match Schedule</h3>
+          <button class="sec" style="width:auto;margin:0;padding:5px 10px;font-size:12px;" onclick="selectMatch(0)">All Matches</button>
+        </div>
+        <div class="small" id="todayDateText"></div>
+        <div id="scheduleList"></div>
+      </div>
+
       <!-- MASTER PANEL -->
       <div id="masterPanel" class="hidden">
         <div class="card">
-          <h3>➕ Naya Yes/No Session</h3>
-          <input id="newQ" placeholder="e.g. 10 Over mein 85+ runs?" />
+          <h3>Add Match Schedule</h3>
+          <input id="newMatchTitle" placeholder="Teams (IND vs AUS)" />
           <div class="row">
-            <button onclick="createSession()">Create Session (OPEN)</button>
+            <input id="newMatchTime" placeholder="Time (Today 7:30 PM)" style="margin:0;" />
+            <select id="newMatchStatus" style="margin:0;width:130px;">
+              <option value="LIVE">LIVE</option>
+              <option value="UPCOMING">UPCOMING</option>
+            </select>
           </div>
+          <button onclick="addMatch()">Add Match</button>
         </div>
 
         <div class="card">
-          <h3>👥 Players & Coins Manage</h3>
+          <h3>New Yes/No Session</h3>
+          <select id="sessionMatchSelect"></select>
+          <input id="newQ" placeholder="Session question" />
+          <button onclick="createSession()">Create Session</button>
+        </div>
+
+        <div class="card">
+          <h3>Players & Coins</h3>
           <div id="playerList"></div>
           <div class="row" style="margin-top:10px;">
-            <input id="addUser" placeholder="New username" style="margin:0;" />
-            <input id="addPass" placeholder="Pass" style="margin:0;width:90px;" />
-            <button style="width:110px;margin:0;" onclick="addPlayer()">Add</button>
+            <input id="addUser" placeholder="Username" style="margin:0;" />
+            <input id="addPass" placeholder="Password" style="margin:0;width:105px;" />
+            <button style="width:95px;margin:0;" onclick="addPlayer()">Add</button>
           </div>
         </div>
       </div>
@@ -91,16 +98,16 @@
       <!-- SESSIONS LIST -->
       <div id="sessionsList"></div>
 
-      <!-- MY ENTRIES -->
+      <!-- ENTRIES -->
       <div class="card">
-        <h3>📋 Entries History</h3>
+        <h3>Entries</h3>
         <div id="entriesList"></div>
       </div>
     </div>
   </div>
 
 <script>
-const KEY = "yesno_master_demo_v1";
+const KEY = "yesno_schedule_clean_v1";
 
 const DEFAULT_DATA = {
   users: [
@@ -108,41 +115,37 @@ const DEFAULT_DATA = {
     { username: "rahul", pass: "1111", role: "player", coins: 10000 },
     { username: "aman", pass: "2222", role: "player", coins: 10000 }
   ],
-  sessions: [
-    { id: 1, q: "6 Over Powerplay mein 50+ runs?", status: "OPEN", result: null },
-    { id: 2, q: "10 Over mein 85+ runs?", status: "LOCKED", result: null },
-    { id: 3, q: "Pehle over mein 8+ runs?", status: "SETTLED", result: "YES" }
+  matches: [
+    { id: 10, title: "IND vs AUS • T20", time: "Today • 7:30 PM IST", status: "LIVE" },
+    { id: 11, title: "ENG vs SA • ODI", time: "Today • 2:00 PM IST", status: "UPCOMING" },
+    { id: 12, title: "CSK vs MI • T20", time: "Tomorrow • 7:30 PM IST", status: "UPCOMING" }
   ],
-  entries: [
-    { id: 101, sessionId: 3, user: "rahul", side: "YES", amount: 500, outcome: "WIN (+1000)" }
-  ]
+  sessions: [
+    { id: 1, matchId: 10, q: "6 Over Powerplay mein 50+ runs?", status: "OPEN", result: null },
+    { id: 2, matchId: 10, q: "10 Over mein 85+ runs?", status: "LOCKED", result: null },
+    { id: 3, matchId: 11, q: "First Innings 280+ runs?", status: "OPEN", result: null }
+  ],
+  entries: []
 };
 
 let db = JSON.parse(localStorage.getItem(KEY) || "null") || structuredClone(DEFAULT_DATA);
 let currentUser = null;
+let selectedMatchId = 0;
 
-function save() {
-  localStorage.setItem(KEY, JSON.stringify(db));
-}
+document.getElementById("todayDateText").textContent =
+  new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
 
-function resetDemo() {
-  db = structuredClone(DEFAULT_DATA);
-  save();
-  alert("Demo reset ho gaya! Coins wapas 10,000 set.");
-}
-
-function quickLogin(u, p) {
-  document.getElementById("loginUser").value = u;
-  document.getElementById("loginPass").value = p;
-  login();
-}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function getUser(name) { return db.users.find(x => x.username === name); }
+function getMatch(id) { return db.matches.find(x => x.id === id); }
 
 function login() {
   const u = document.getElementById("loginUser").value.trim().toLowerCase();
   const p = document.getElementById("loginPass").value.trim();
   const found = db.users.find(x => x.username === u && x.pass === p);
-  if (!found) return alert("Galat Username ya Password!");
+  if (!found) return alert("Invalid username or password");
   currentUser = found.username;
+  document.getElementById("loginPass").value = "";
   render();
 }
 
@@ -152,14 +155,37 @@ function logout() {
   document.getElementById("appView").classList.add("hidden");
 }
 
-function getUser(name) {
-  return db.users.find(x => x.username === name);
+function selectMatch(id) {
+  selectedMatchId = id;
+  render();
+}
+
+function addMatch() {
+  const title = document.getElementById("newMatchTitle").value.trim();
+  const time = document.getElementById("newMatchTime").value.trim() || "Today • 7:30 PM";
+  const status = document.getElementById("newMatchStatus").value;
+  if (!title) return;
+  db.matches.unshift({ id: Date.now(), title, time, status });
+  document.getElementById("newMatchTitle").value = "";
+  document.getElementById("newMatchTime").value = "";
+  save();
+  render();
+}
+
+function toggleMatchStatus(id, ev) {
+  ev.stopPropagation();
+  const m = getMatch(id);
+  if (!m) return;
+  m.status = m.status === "LIVE" ? "UPCOMING" : "LIVE";
+  save();
+  render();
 }
 
 function createSession() {
+  const matchId = parseInt(document.getElementById("sessionMatchSelect").value, 10);
   const q = document.getElementById("newQ").value.trim();
-  if (!q) return alert("Session question likho!");
-  db.sessions.unshift({ id: Date.now(), q, status: "OPEN", result: null });
+  if (!q) return;
+  db.sessions.unshift({ id: Date.now(), matchId, q, status: "OPEN", result: null });
   document.getElementById("newQ").value = "";
   save();
   render();
@@ -168,8 +194,7 @@ function createSession() {
 function addPlayer() {
   const u = document.getElementById("addUser").value.trim().toLowerCase();
   const p = document.getElementById("addPass").value.trim() || "1111";
-  if (!u) return alert("Username likho!");
-  if (getUser(u)) return alert("Ye username already hai!");
+  if (!u || getUser(u)) return;
   db.users.push({ username: u, pass: p, role: "player", coins: 10000 });
   document.getElementById("addUser").value = "";
   document.getElementById("addPass").value = "";
@@ -198,7 +223,6 @@ function settle(id, result) {
   if (!s || s.status === "SETTLED") return;
   s.status = "SETTLED";
   s.result = result;
-
   db.entries.filter(e => e.sessionId === id && !e.outcome).forEach(e => {
     const u = getUser(e.user);
     if (result === "REFUND") {
@@ -219,21 +243,13 @@ function settle(id, result) {
 function placeEntry(sessionId, side) {
   const inp = document.getElementById("amt_" + sessionId);
   const amt = parseInt(inp ? inp.value : 0, 10);
-  if (!amt || amt <= 0) return alert("Sahi coins daalo!");
+  if (!amt || amt <= 0) return;
   const u = getUser(currentUser);
-  if (u.coins < amt) return alert("Insufficient coins!");
+  if (u.coins < amt) return alert("Insufficient coins");
   const s = db.sessions.find(x => x.id === sessionId);
-  if (!s || s.status !== "OPEN") return alert("Session LOCKED hai!");
-
+  if (!s || s.status !== "OPEN") return;
   u.coins -= amt;
-  db.entries.unshift({
-    id: Date.now(),
-    sessionId,
-    user: currentUser,
-    side,
-    amount: amt,
-    outcome: null
-  });
+  db.entries.unshift({ id: Date.now(), sessionId, user: currentUser, side, amount: amt, outcome: null });
   save();
   render();
 }
@@ -241,21 +257,40 @@ function placeEntry(sessionId, side) {
 function render() {
   if (!currentUser) return;
   const me = getUser(currentUser);
+  const isMaster = me.role === "master";
+
   document.getElementById("loginView").classList.add("hidden");
   document.getElementById("appView").classList.remove("hidden");
   document.getElementById("curName").textContent = me.username;
   document.getElementById("curRole").textContent = me.role.toUpperCase();
   document.getElementById("curCoins").textContent = me.coins.toLocaleString() + " Coins";
-
-  const isMaster = me.role === "master";
   document.getElementById("masterPanel").classList.toggle("hidden", !isMaster);
 
+  document.getElementById("scheduleList").innerHTML = db.matches.map(m => {
+    const count = db.sessions.filter(s => s.matchId === m.id && s.status === "OPEN").length;
+    return `
+      <div class="match-item ${selectedMatchId === m.id ? "active" : ""}" onclick="selectMatch(${m.id})">
+        <div class="between">
+          <b>${m.title}</b>
+          <span class="badge ${m.status === "LIVE" ? "live" : "upcoming"}" ${isMaster ? `onclick="toggleMatchStatus(${m.id}, event)"` : ""}>${m.status}</span>
+        </div>
+        <div class="between small">
+          <span>${m.time}</span>
+          <span style="color:#facc15;">${count} Open</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
   if (isMaster) {
+    document.getElementById("sessionMatchSelect").innerHTML = db.matches
+      .map(m => `<option value="${m.id}">${m.title} (${m.time})</option>`).join("");
+
     document.getElementById("playerList").innerHTML = db.users
       .filter(u => u.role === "player")
       .map(u => `
         <div class="table-row">
-          <div><b>${u.username}</b> <span class="small">(pass: ${u.pass})</span><br><span style="color:#facc15;">${u.coins.toLocaleString()} coins</span></div>
+          <div><b>${u.username}</b> <span class="small">(${u.pass})</span><br><span style="color:#facc15;">${u.coins.toLocaleString()} coins</span></div>
           <div class="row" style="margin:0;width:150px;">
             <button class="yes" style="padding:6px;font-size:12px;" onclick="giveCoins('${u.username}',1000)">+1K</button>
             <button class="no" style="padding:6px;font-size:12px;" onclick="giveCoins('${u.username}',-1000)">-1K</button>
@@ -264,42 +299,50 @@ function render() {
       `).join("");
   }
 
-  document.getElementById("sessionsList").innerHTML = db.sessions.map(s => {
-    const cls = s.status === "OPEN" ? "open" : s.status === "LOCKED" ? "locked" : "settled";
-    let controls = "";
-    if (!isMaster && s.status === "OPEN") {
-      controls = `
-        <input id="amt_${s.id}" type="number" value="500" placeholder="Coins" />
-        <div class="row">
-          <button class="yes" onclick="placeEntry(${s.id},'YES')">YES (2x)</button>
-          <button class="no" onclick="placeEntry(${s.id},'NO')">NO (2x)</button>
-        </div>
-      `;
-    }
-    if (isMaster && s.status !== "SETTLED") {
-      controls = `
-        <div class="row">
-          ${s.status === "OPEN"
-            ? `<button class="warn" onclick="setStatus(${s.id},'LOCKED')">Lock Session</button>`
-            : `<button class="sec" onclick="setStatus(${s.id},'OPEN')">Re-Open</button>`}
-        </div>
-        <div class="row">
-          <button class="yes" onclick="settle(${s.id},'YES')">Result: YES</button>
-          <button class="no" onclick="settle(${s.id},'NO')">Result: NO</button>
-          <button class="sec" onclick="settle(${s.id},'REFUND')">Refund</button>
-        </div>
-      `;
-    }
-    return `
-      <div class="card">
-        <div class="between">
-          <span class="badge ${cls}">${s.status}${s.result ? " • " + s.result : ""}</span>
-        </div>
-        <h3 style="margin-top:8px;">${s.q}</h3>
-        ${controls}
-      </div>
-    `;
-  }).join("");
+  const visibleSessions = selectedMatchId
+    ? db.sessions.filter(s => s.matchId === selectedMatchId)
+    : db.sessions;
+
+  document.getElementById("sessionsList").innerHTML = visibleSessions.length
+    ? visibleSessions.map(s => {
+        const m = getMatch(s.matchId);
+        const cls = s.status === "OPEN" ? "open" : s.status === "LOCKED" ? "locked" : "settled";
+        let controls = "";
+        if (!isMaster && s.status === "OPEN") {
+          controls = `
+            <input id="amt_${s.id}" type="number" value="500" />
+            <div class="row">
+              <button class="yes" onclick="placeEntry(${s.id},'YES')">YES (2x)</button>
+              <button class="no" onclick="placeEntry(${s.id},'NO')">NO (2x)</button>
+            </div>
+          `;
+        }
+        if (isMaster && s.status !== "SETTLED") {
+          controls = `
+            <div class="row">
+              ${s.status === "OPEN"
+                ? `<button class="warn" onclick="setStatus(${s.id},'LOCKED')">Lock</button>`
+                : `<button class="sec" onclick="setStatus(${s.id},'OPEN')">Open</button>`}
+            </div>
+            <div class="row">
+              <button class="yes" onclick="settle(${s.id},'YES')">YES</button>
+              <button class="no" onclick="settle(${s.id},'NO')">NO</button>
+              <button class="sec" onclick="settle(${s.id},'REFUND')">Refund</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="card">
+            <div class="between">
+              <span class="badge ${cls}">${s.status}${s.result ? " • " + s.result : ""}</span>
+              <span class="small">${m ? m.title : ""}</span>
+            </div>
+            <h3 style="margin-top:8px;">${s.q}</h3>
+            ${controls}
+          </div>
+        `;
+      }).join("")
+    : `<div class="card small">No sessions for this match.</div>`;
 
   const list = isMaster ? db.entries : db.entries.filter(e => e.user === currentUser);
   document.getElementById("entriesList").innerHTML = list.length
@@ -308,8 +351,8 @@ function render() {
         return `
           <div class="table-row">
             <div>
-              <b>${e.user}</b> → <b>${e.side}</b> (${e.amount} coins)<br>
-              <span class="small">${s ? s.q : "Session"}</span>
+              <b>${e.user}</b> → <b>${e.side}</b> (${e.amount})<br>
+              <span class="small">${s ? s.q : ""}</span>
             </div>
             <div style="text-align:right;font-weight:700;color:${!e.outcome ? '#94a3b8' : e.outcome.startsWith('WIN') ? '#4ade80' : e.outcome.startsWith('REFUND') ? '#facc15' : '#f87171'};">
               ${e.outcome || "PENDING"}
@@ -317,7 +360,7 @@ function render() {
           </div>
         `;
       }).join("")
-    : `<div class="small">Abhi koi entry nahi hai.</div>`;
+    : `<div class="small">No entries yet.</div>`;
 }
 </script>
 </body>
