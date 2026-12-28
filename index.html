@@ -64,6 +64,7 @@
         <span class="pill"><strong>UID:</strong> <span id="uidText"></span></span>
         <span class="pill"><strong>Role:</strong> <span id="roleText"></span></span>
         <span class="pill"><strong>Coins:</strong> <span id="coinsText"></span></span>
+        <button id="changePassBtn" type="button" class="ghost">Change Pass</button>
         <button id="logoutBtn" type="button" class="no">Logout</button>
       </div>
     </header>
@@ -150,8 +151,14 @@
   </div>
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, collection, onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut,
+      onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, collection,
+      onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyCePJtlJX59IyE5Hsq58cC2IjPrteFWFdA", authDomain: "pitchcall-live.firebaseapp.com",
@@ -215,6 +222,24 @@
       try { await signInWithEmailAndPassword(auth, toAuthEmail(rawId), password); log("Login success"); } catch (err) { log("Login error: " + err.message); }
     });
     document.getElementById("logoutBtn").addEventListener("click", async () => { await signOut(auth); log("Logged out"); });
+
+    document.getElementById("changePassBtn").addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user || !user.email) return log("Pehle login karo");
+      const oldPass = prompt("Purana password daalo:");
+      if (!oldPass) return;
+      const newPass = prompt("Naya password daalo (min 6 chars):");
+      if (!newPass || newPass.length < 6) return log("Naya password kam se kam 6 chars ka ho");
+      try {
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, oldPass));
+        await updatePassword(user, newPass);
+        log("Password change ho gaya");
+        alert("Password update ho gaya");
+      } catch (err) {
+        log("Password change error: " + err.message);
+        alert(err.message);
+      }
+    });
 
     document.getElementById("createMatchBtn").addEventListener("click", async () => {
       const title = document.getElementById("matchTitle").value.trim();
