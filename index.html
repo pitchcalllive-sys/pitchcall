@@ -6,48 +6,19 @@
   <title>Digital Lifafa - Cricket Simulator</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #0f172a;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --yes: #22c55e;
-      --no: #ef4444;
-      --warn: #f59e0b;
-      --accent: #3b82f6;
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #0f172a; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --yes: #22c55e; --no: #ef4444;
+      --warn: #f59e0b; --accent: #3b82f6;
     }
     * { box-sizing: border-box; }
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      margin: 0;
-      padding: 16px;
-    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
     .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 14px; }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-    }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35); }
     .auth-card { max-width: 480px; margin: 28px auto; }
-    header {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    }
+    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
     .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
-    .pill {
-      padding: 6px 10px; border-radius: 999px;
-      background: var(--panel-2); border: 1px solid var(--border);
-    }
-    input, select, button {
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 14px;
-    }
+    .pill { padding: 6px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); }
+    input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; }
     input, select { background: var(--panel-2); color: var(--text); }
     button { font-weight: 700; border: none; cursor: pointer; background: var(--accent); color: #fff; }
     button.yes { background: var(--yes); color: #052e16; }
@@ -61,29 +32,19 @@
     .tab.active { background: var(--yes); color: #052e16; }
     .grid-2 { display: grid; grid-template-columns: 320px 1fr; gap: 14px; }
     @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
-    .item {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    }
+    .item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
     .item.active { border-color: var(--yes); }
-    .badge {
-      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase;
-    }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase; }
     .b-open { background: rgba(34,197,94,.2); color: #4ade80; }
     .b-suspended { background: rgba(245,158,11,.2); color: #fbbf24; }
     .b-settled { background: rgba(148,163,184,.2); color: #cbd5e1; }
+    .b-refunded { background: rgba(59,130,246,.2); color: #93c5fd; }
+    .b-market { background: rgba(168,85,247,.2); color: #d8b4fe; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
     .muted { color: var(--muted); font-size: 13px; }
     .hidden { display: none !important; }
-    pre {
-      background: #020617;
-      padding: 12px;
-      border-radius: 8px;
-      overflow-x: auto;
-      font-size: 12px;
-      margin: 0;
-    }
+    pre { background: #020617; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; margin: 0; }
   </style>
 </head>
 <body>
@@ -98,10 +59,7 @@
 
   <div id="appBox" class="wrap hidden">
     <header class="card">
-      <div>
-        <h2 style="margin:0">Digital Lifafa</h2>
-        <div class="muted" id="statusApp">Ready</div>
-      </div>
+      <div><h2 style="margin:0">Digital Lifafa</h2><div class="muted" id="statusApp">Ready</div></div>
       <div class="pills">
         <span class="pill"><strong>UID:</strong> <span id="uidText"></span></span>
         <span class="pill"><strong>Role:</strong> <span id="roleText"></span></span>
@@ -120,7 +78,7 @@
       <div class="card stack">
         <h3 style="margin:0">Matches</h3>
         <div id="masterPanel" class="hidden stack">
-          <input id="matchTitle" type="text" placeholder="Match title (e.g. IND vs AUS)" />
+          <input id="matchTitle" type="text" placeholder="Match title (e.g. HH vs MS)" />
           <button id="createMatchBtn" type="button" class="yes">Create Match</button>
         </div>
         <div id="matchList" class="stack"></div>
@@ -128,18 +86,23 @@
 
       <div class="card stack">
         <div class="row" style="margin:0; justify-content:space-between">
-          <h3 id="activeMatchTitle" style="margin:0">Select a Match</h3>
-          <span class="muted" id="activeMatchId"></span>
+          <div><h3 id="activeMatchTitle" style="margin:0">Select a Match</h3><span class="muted" id="activeMatchId"></span></div>
+          <span class="pill" id="teamMappingPill">YES / NO</span>
         </div>
 
-        <div id="masterSessionForm" class="row master-only hidden">
-          <input id="sessTitle" type="text" placeholder="Session (e.g. 10 Over Runs)" style="flex:2; min-width:160px" />
-          <input id="yesRate" type="number" step="0.01" value="0.95" placeholder="YES rate" style="width:92px" />
-          <input id="noRate" type="number" step="0.01" value="0.95" placeholder="NO rate" style="width:92px" />
-          <input id="unitCoins" type="number" value="100" placeholder="Unit" style="width:92px" />
-          <button id="createSessionBtn" type="button" class="yes">+ Session</button>
+        <div id="masterSessionForm" class="stack master-only hidden">
+          <div class="row" style="margin:0">
+            <input id="sessTitle" type="text" placeholder="Session (e.g. 10 Over Runs)" style="flex:2; min-width:160px" />
+            <input id="yesRate" type="number" step="0.01" value="0.95" placeholder="YES rate" style="width:92px" />
+            <input id="noRate" type="number" step="0.01" value="0.95" placeholder="NO rate" style="width:92px" />
+            <input id="unitCoins" type="number" value="100" placeholder="Unit" style="width:92px" />
+          </div>
+          <div class="row" style="margin:0">
+            <button id="createWinnerBtn" type="button" class="yes">+ Winner</button>
+            <button id="createTossBtn" type="button">+ Toss</button>
+            <button id="createSessionBtn" type="button" class="warn">+ Session</button>
+          </div>
         </div>
-
         <div id="sessionList" class="stack"></div>
       </div>
     </section>
@@ -148,15 +111,7 @@
       <h3 style="margin:0 0 10px">Ledger</h3>
       <div style="overflow:auto">
         <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>User</th>
-              <th>Type</th>
-              <th>Detail</th>
-              <th>Delta</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Time</th><th>User</th><th>Type</th><th>Detail</th><th>Delta</th></tr></thead>
           <tbody id="ledgerBody"></tbody>
         </table>
       </div>
@@ -171,7 +126,6 @@
         <input id="newUserCoins" type="number" value="0" placeholder="Opening Coins" />
         <button id="createUserBtn" type="button" class="yes">Create Account</button>
       </div>
-
       <div class="card stack">
         <h3 style="margin:0">Len-Den &amp; Accounts</h3>
         <div class="row" style="margin:0">
@@ -181,12 +135,7 @@
           <button id="adjustBtn" type="button" class="warn">Apply</button>
         </div>
         <div style="overflow:auto">
-          <table>
-            <thead>
-              <tr><th>Name</th><th>ID</th><th>Role</th><th>Coins</th></tr>
-            </thead>
-            <tbody id="usersBody"></tbody>
-          </table>
+          <table><thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Coins</th></tr></thead><tbody id="usersBody"></tbody></table>
         </div>
       </div>
     </section>
@@ -201,322 +150,212 @@
   </div>
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      createUserWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      getDocs,
-      setDoc,
-      addDoc,
-      updateDoc,
-      collection,
-      onSnapshot,
-      query,
-      orderBy,
-      limit,
-      runTransaction,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, collection, onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyCePJtlJX59IyE5Hsq58cC2IjPrteFWFdA",
-      authDomain: "pitchcall-live.firebaseapp.com",
-      projectId: "pitchcall-live",
-      storageBucket: "pitchcall-live.firebasestorage.app",
-      messagingSenderId: "645789754062",
-      appId: "1:645789754062:web:9e995d5fed12a65fbbe69f"
+      apiKey: "AIzaSyCePJtlJX59IyE5Hsq58cC2IjPrteFWFdA", authDomain: "pitchcall-live.firebaseapp.com",
+      projectId: "pitchcall-live", storageBucket: "pitchcall-live.firebasestorage.app",
+      messagingSenderId: "645789754062", appId: "1:645789754062:web:9e995d5fed12a65fbbe69f"
     };
-
-    const MASTER_UID = "9d3sx6XDM0cKz0CiXr33ostNnR62";
-    const DOMAIN = "lifafa.local";
-
+    const MASTER_UID = "9d3sx6XDM0cKz0CiXr33ostNnR62", DOMAIN = "lifafa.local";
     const app = initializeApp(FIREBASE_CONFIG);
-    const secondaryApp =
-      getApps().find((a) => a.name === "Secondary") ||
-      initializeApp(FIREBASE_CONFIG, "Secondary");
+    const secondaryApp = getApps().find((a) => a.name === "Secondary") || initializeApp(FIREBASE_CONFIG, "Secondary");
+    const auth = getAuth(app), secondaryAuth = getAuth(secondaryApp), db = getFirestore(app);
 
-    const auth = getAuth(app);
-    const secondaryAuth = getAuth(secondaryApp);
-    const db = getFirestore(app);
+    const statusEl = document.getElementById("status"), statusAppEl = document.getElementById("statusApp");
+    const authBox = document.getElementById("authBox"), appBox = document.getElementById("appBox"), masterPanel = document.getElementById("masterPanel");
+    const uidText = document.getElementById("uidText"), roleText = document.getElementById("roleText"), coinsText = document.getElementById("coinsText");
+    const logEl = document.getElementById("log"), authLogEl = document.getElementById("authLog");
 
-    const statusEl = document.getElementById("status");
-    const statusAppEl = document.getElementById("statusApp");
-    const authBox = document.getElementById("authBox");
-    const appBox = document.getElementById("appBox");
-    const masterPanel = document.getElementById("masterPanel");
-    const uidText = document.getElementById("uidText");
-    const roleText = document.getElementById("roleText");
-    const coinsText = document.getElementById("coinsText");
-    const logEl = document.getElementById("log");
-    const authLogEl = document.getElementById("authLog");
+    let currentUser = null, currentProfile = null, activeMatchId = null, matchesCache = [], usersCache = [];
+    let unsubMatches = null, unsubSessions = null, unsubLedger = null, unsubUsers = null, lastLogKey = "";
 
-    let currentUser = null;
-    let currentProfile = null;
-    let activeMatchId = null;
-    let matchesCache = [];
-    let usersCache = [];
-    let unsubMatches = null;
-    let unsubSessions = null;
-    let unsubLedger = null;
-    let unsubUsers = null;
-    let lastLogKey = "";
+    const isMaster = () => currentUser?.uid === MASTER_UID || (currentProfile?.role || "").toLowerCase() === "master";
+    const toAuthEmail = (raw) => raw.trim().toLowerCase().includes("@") ? raw.trim().toLowerCase() : `${raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")}@${DOMAIN}`;
 
-    const isMaster = () =>
-      currentUser?.uid === MASTER_UID ||
-      (currentProfile?.role || "").toLowerCase() === "master";
-
-    const toAuthEmail = (raw) => {
-      const clean = raw.trim().toLowerCase();
-      if (clean.includes("@")) return clean;
-      return `${clean.replace(/[^a-z0-9_]/g, "")}@${DOMAIN}`;
-    };
-
-    function log(msg) {
-      const key = msg;
-      if (key === lastLogKey && logEl.textContent.startsWith(`[${new Date().toLocaleTimeString().slice(0,5)}`)) return;
-      lastLogKey = key;
-      const line = `[${new Date().toLocaleTimeString()}] ${msg}\n`;
-      logEl.textContent = line + logEl.textContent;
-      authLogEl.textContent = line + authLogEl.textContent;
+    function parseTeams(title = "") {
+      const clean = String(title).split("(")[0].replace(/\b(match\s*winner|haar.?jeet|toss|bbl.*|1st\s*inn.*|2nd\s*inn.*)\b/gi, "").trim();
+      const [a, b] = clean.split(/\s+(?:vs|v)\s+/i);
+      return a && b ? { teamA: a.trim().toUpperCase(), teamB: b.trim().toUpperCase() } : { teamA: "YES", teamB: "NO" };
     }
 
-    document.getElementById("clearLogBtn").addEventListener("click", () => {
-      logEl.textContent = "";
-      authLogEl.textContent = "";
-      lastLogKey = "";
-    });
+    function detectMarketType(session = {}) {
+      if (["winner", "toss", "session"].includes(session.marketType)) return session.marketType;
+      const t = String(session.title || "");
+      if (/\btoss\b/i.test(t)) return "toss";
+      if (/\b(winner|haar.?jeet)\b/i.test(t)) return "winner";
+      return "session";
+    }
 
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const tab = btn.dataset.tab;
-        ["terminal", "ledger", "users"].forEach((name) => {
-          document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tab);
-        });
-      });
-    });
+    function getMarketLabels(session = {}, matchTitle = "") {
+      const type = detectMarketType(session), { teamA, teamB } = parseTeams(session.title || matchTitle);
+      if (type === "toss") return { badge: "TOSS", yesText: teamA !== "YES" ? `${teamA} Toss` : "YES", noText: teamB !== "NO" ? `${teamB} Toss` : "NO", hint: teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "Toss" };
+      if (type === "winner") return { badge: "WINNER", yesText: teamA, noText: teamB, hint: teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "Win / Loss" };
+      return { badge: "SESSION", yesText: "YES", noText: "NO", hint: "Over / Under" };
+    }
+
+    function log(msg) {
+      if (msg === lastLogKey && logEl.textContent.startsWith(`[${new Date().toLocaleTimeString().slice(0,5)}`)) return;
+      lastLogKey = msg;
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+      logEl.textContent = line + logEl.textContent; authLogEl.textContent = line + authLogEl.textContent;
+    }
+
+    document.getElementById("clearLogBtn").addEventListener("click", () => { logEl.textContent = ""; authLogEl.textContent = ""; lastLogKey = ""; });
+    document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["terminal", "ledger", "users"].forEach((name) => document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== btn.dataset.tab));
+    }));
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
-      const rawId = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
+      const rawId = document.getElementById("email").value.trim(), password = document.getElementById("password").value;
       if (!rawId || !password) return log("ID/Email aur password daalo");
-      try {
-        await signInWithEmailAndPassword(auth, toAuthEmail(rawId), password);
-        log("Login success");
-      } catch (err) {
-        log("Login error: " + err.message);
-      }
+      try { await signInWithEmailAndPassword(auth, toAuthEmail(rawId), password); log("Login success"); } catch (err) { log("Login error: " + err.message); }
     });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await signOut(auth);
-      log("Logged out");
-    });
+    document.getElementById("logoutBtn").addEventListener("click", async () => { await signOut(auth); log("Logged out"); });
 
     document.getElementById("createMatchBtn").addEventListener("click", async () => {
       const title = document.getElementById("matchTitle").value.trim();
-      if (!title) return log("Match title daalo");
-      if (!isMaster()) return log("Sirf master match bana sakta hai");
+      if (!title || !isMaster()) return;
       try {
-        const ref = await addDoc(collection(db, "matches"), {
-          title,
-          status: "open",
-          createdBy: auth.currentUser.uid,
-          createdAt: serverTimestamp()
-        });
-        document.getElementById("matchTitle").value = "";
-        selectMatch(ref.id);
-        log("Match created: " + ref.id);
-      } catch (err) {
-        log("Create match error: " + err.message);
-      }
+        const { teamA, teamB } = parseTeams(title);
+        const ref = await addDoc(collection(db, "matches"), { title, teamA, teamB, status: "open", createdBy: auth.currentUser.uid, createdAt: serverTimestamp() });
+        document.getElementById("matchTitle").value = ""; selectMatch(ref.id); log("Match created: " + ref.id);
+      } catch (err) { log("Create match error: " + err.message); }
     });
 
-    document.getElementById("createSessionBtn").addEventListener("click", async () => {
-      const title = document.getElementById("sessTitle").value.trim();
-      const yesRate = Number(document.getElementById("yesRate").value) || 1;
-      const noRate = Number(document.getElementById("noRate").value) || 1;
+    async function createSessionMarket(marketType) {
+      if (!activeMatchId || !isMaster()) return;
+      const rawTitle = document.getElementById("sessTitle").value.trim();
+      const yesRate = Number(document.getElementById("yesRate").value) || 1, noRate = Number(document.getElementById("noRate").value) || 1;
       const unitCoins = Math.max(1, Number(document.getElementById("unitCoins").value) || 100);
-      if (!title || !activeMatchId || !isMaster()) return;
+      const { teamA, teamB } = parseTeams(matchesCache.find((m) => m.id === activeMatchId)?.title || "");
+      const title = rawTitle || (marketType === "winner" ? (teamA !== "YES" ? `Match Winner ${teamA} vs ${teamB}` : "Match Winner") : marketType === "toss" ? (teamA !== "YES" ? `Toss ${teamA} vs ${teamB}` : "Toss") : "");
+      if (!title) return log("Session title daalo");
       try {
-        await addDoc(collection(db, "matches", activeMatchId, "sessions"), {
-          title, yesRate, noRate, unitCoins, status: "open", result: null, createdAt: serverTimestamp()
-        });
-        document.getElementById("sessTitle").value = "";
-        log("Session created: " + title);
-      } catch (err) {
-        log("Session error: " + err.message);
-      }
-    });
+        await addDoc(collection(db, "matches", activeMatchId, "sessions"), { title, marketType, teamA, teamB, yesRate, noRate, unitCoins, status: "open", result: null, createdAt: serverTimestamp() });
+        if (marketType === "session") document.getElementById("sessTitle").value = "";
+        log(`${marketType.toUpperCase()} created: ${title}`);
+      } catch (err) { log("Session error: " + err.message); }
+    }
+
+    document.getElementById("createWinnerBtn").addEventListener("click", () => createSessionMarket("winner"));
+    document.getElementById("createTossBtn").addEventListener("click", () => createSessionMarket("toss"));
+    document.getElementById("createSessionBtn").addEventListener("click", () => createSessionMarket("session"));
 
     async function bookSession(sessionId, side) {
-      const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId);
-      const userRef = doc(db, "users", currentUser.uid);
-      const entryRef = doc(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries"));
-      const ledgerRef = doc(collection(db, "ledger"));
-
+      const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId), userRef = doc(db, "users", currentUser.uid);
+      const entryRef = doc(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries")), ledgerRef = doc(collection(db, "ledger"));
       try {
         await runTransaction(db, async (tx) => {
-          const sessSnap = await tx.get(sessRef);
+          const [sessSnap, userSnap] = await Promise.all([tx.get(sessRef), tx.get(userRef)]);
           if (!sessSnap.exists() || sessSnap.data().status !== "open") throw new Error("Session closed");
-          const sess = sessSnap.data();
-          const unit = Number(sess.unitCoins || 100);
-          const rate = side === "YES" ? Number(sess.yesRate || 1) : Number(sess.noRate || 1);
-
-          const userSnap = await tx.get(userRef);
-          const uData = userSnap.data() || {};
-          const master = currentUser.uid === MASTER_UID || (uData.role || "").toLowerCase() === "master";
-          const bal = Number(uData.coins || 0);
-
+          const sess = sessSnap.data(), unit = Number(sess.unitCoins || 100), rate = side === "YES" ? Number(sess.yesRate || 1) : Number(sess.noRate || 1);
+          const uData = userSnap.data() || {}, master = currentUser.uid === MASTER_UID || (uData.role || "").toLowerCase() === "master", bal = Number(uData.coins || 0);
           if (!master && bal < unit) throw new Error("Balance kam hai");
           if (!master) tx.update(userRef, { coins: bal - unit });
-
-          tx.set(entryRef, {
-            userId: currentUser.uid,
-            userName: uData.name || uData.loginId || currentUser.email,
-            side, rate, coins: unit, settled: false, createdAt: serverTimestamp()
-          });
-          tx.set(ledgerRef, {
-            userId: currentUser.uid,
-            userName: uData.name || uData.loginId || currentUser.email,
-            type: "BOOK",
-            detail: `${sess.title} (${side} @ ${rate})`,
-            delta: master ? 0 : -unit,
-            createdAt: serverTimestamp()
-          });
+          tx.set(entryRef, { userId: currentUser.uid, userName: uData.name || uData.loginId || currentUser.email, side, rate, coins: unit, settled: false, createdAt: serverTimestamp() });
+          tx.set(ledgerRef, { userId: currentUser.uid, userName: uData.name || uData.loginId || currentUser.email, type: "BOOK", detail: `${sess.title} (${side} @ ${rate})`, delta: master ? 0 : -unit, createdAt: serverTimestamp() });
         });
         log(`Booked ${side} on session ${sessionId}`);
-      } catch (err) {
-        log("Book error: " + err.message);
-      }
+      } catch (err) { log("Book error: " + err.message); }
     }
 
     async function settleSession(sessionId, result) {
       if (!isMaster()) return;
       const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId);
-      const entriesSnap = await getDocs(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries"));
-      const entries = entriesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
+      const entries = (await getDocs(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries"))).docs.map((d) => ({ id: d.id, ...d.data() }));
       try {
         await runTransaction(db, async (tx) => {
           const sessSnap = await tx.get(sessRef);
           if (!sessSnap.exists()) throw new Error("Session not found");
-          if (sessSnap.data().status === "settled") throw new Error("Already settled");
-          const sessTitle = sessSnap.data().title;
+          const sData = sessSnap.data();
+          if (sData.status === "settled" || sData.status === "refunded") throw new Error("Already closed");
+          const mType = detectMarketType(sData).toUpperCase(), userSnaps = new Map();
+          for (const e of entries) {
+            if (!e.userId || userSnaps.has(e.userId)) continue;
+            const uSnap = await tx.get(doc(db, "users", e.userId));
+            if (uSnap.exists()) userSnaps.set(e.userId, uSnap.data());
+          }
+          for (const e of entries) {
+            const stake = Number(e.coins || 0), rate = Number(e.rate || 1), won = e.side === result;
+            const payout = won ? stake + Math.round(stake * rate) : 0, netDelta = won ? Math.round(stake * rate) : 0;
+            tx.update(doc(db, "matches", activeMatchId, "sessions", sessionId, "entries", e.id), { settled: true, payout });
+            if (e.userId !== MASTER_UID && userSnaps.has(e.userId) && (userSnaps.get(e.userId).role || "").toLowerCase() !== "master") {
+              const nextBal = Number(userSnaps.get(e.userId).coins || 0) + payout;
+              userSnaps.set(e.userId, { ...userSnaps.get(e.userId), coins: nextBal });
+              tx.update(doc(db, "users", e.userId), { coins: nextBal });
+            }
+            tx.set(doc(collection(db, "ledger")), { userId: e.userId, userName: e.userName || e.userId, type: won ? `WIN_${mType}` : `LOSS_${mType}`, detail: `${sData.title} -> ${result} (booked ${e.side})`, delta: won ? netDelta : -stake, createdAt: serverTimestamp() });
+          }
+          tx.update(sessRef, { status: "settled", result, settledAt: serverTimestamp() });
+        });
+        log(`Settled ${sessionId} -> ${result} (${entries.length} entries)`);
+      } catch (err) { log("Settle error: " + err.message); }
+    }
 
+    async function refundTieSession(sessionId) {
+      if (!isMaster()) return;
+      const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId);
+      const entries = (await getDocs(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries"))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      try {
+        await runTransaction(db, async (tx) => {
+          const sessSnap = await tx.get(sessRef);
+          if (!sessSnap.exists()) throw new Error("Session not found");
+          const sData = sessSnap.data();
+          if (sData.status === "settled" || sData.status === "refunded") throw new Error("Already closed");
           const userSnaps = new Map();
           for (const e of entries) {
             if (!e.userId || userSnaps.has(e.userId)) continue;
-            const uRef = doc(db, "users", e.userId);
-            const uSnap = await tx.get(uRef);
+            const uSnap = await tx.get(doc(db, "users", e.userId));
             if (uSnap.exists()) userSnaps.set(e.userId, uSnap.data());
           }
-
           for (const e of entries) {
-            const eRef = doc(db, "matches", activeMatchId, "sessions", sessionId, "entries", e.id);
             const stake = Number(e.coins || 0);
-            const rate = Number(e.rate || 1);
-            const won = e.side === result;
-            const payout = won ? stake + Math.round(stake * rate) : 0;
-            const netDelta = won ? Math.round(stake * rate) : 0;
-
-            tx.update(eRef, { settled: true, payout });
-
-            if (e.userId !== MASTER_UID && userSnaps.has(e.userId)) {
-              const uData = userSnaps.get(e.userId);
-              if ((uData.role || "").toLowerCase() !== "master") {
-                const nextBal = Number(uData.coins || 0) + payout;
-                userSnaps.set(e.userId, { ...uData, coins: nextBal });
-                tx.update(doc(db, "users", e.userId), { coins: nextBal });
-              }
+            tx.update(doc(db, "matches", activeMatchId, "sessions", sessionId, "entries", e.id), { settled: true, payout: stake, refunded: true });
+            if (e.userId !== MASTER_UID && userSnaps.has(e.userId) && (userSnaps.get(e.userId).role || "").toLowerCase() !== "master") {
+              const nextBal = Number(userSnaps.get(e.userId).coins || 0) + stake;
+              userSnaps.set(e.userId, { ...userSnaps.get(e.userId), coins: nextBal });
+              tx.update(doc(db, "users", e.userId), { coins: nextBal });
             }
-
-            const lRef = doc(collection(db, "ledger"));
-            tx.set(lRef, {
-              userId: e.userId,
-              userName: e.userName || e.userId,
-              type: won ? "WIN" : "LOSS",
-              detail: `${sessTitle} -> ${result} (booked ${e.side})`,
-              delta: won ? netDelta : -stake,
-              createdAt: serverTimestamp()
-            });
+            tx.set(doc(collection(db, "ledger")), { userId: e.userId, userName: e.userName || e.userId, type: "REFUND_TIE", detail: `${sData.title} -> TIE refund`, delta: stake, createdAt: serverTimestamp() });
           }
-
-          tx.update(sessRef, {
-            status: "settled",
-            result,
-            settledAt: serverTimestamp()
-          });
+          tx.update(sessRef, { status: "refunded", result: "TIE", settledAt: serverTimestamp() });
         });
-        log(`Settled ${sessionId} -> ${result} (${entries.length} entries)`);
-      } catch (err) {
-        log("Settle error: " + err.message);
-      }
+        log(`Refunded TIE on ${sessionId}`);
+      } catch (err) { log("Refund error: " + err.message); }
     }
 
     document.getElementById("createUserBtn").addEventListener("click", async () => {
       if (!isMaster()) return;
-      const name = document.getElementById("newUserName").value.trim();
-      const loginId = document.getElementById("newUserId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-      const pass = document.getElementById("newUserPass").value;
-      const coins = Number(document.getElementById("newUserCoins").value) || 0;
+      const name = document.getElementById("newUserName").value.trim(), loginId = document.getElementById("newUserId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const pass = document.getElementById("newUserPass").value, coins = Number(document.getElementById("newUserCoins").value) || 0;
       if (!name || !loginId || pass.length < 6) return log("Name, ID aur min 6-char password chahiye");
       try {
-        const authEmail = `${loginId}@${DOMAIN}`;
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, authEmail, pass);
-        await setDoc(doc(db, "users", cred.user.uid), {
-          name, loginId, authEmail, role: "user", coins, createdAt: serverTimestamp()
-        });
-        await addDoc(collection(db, "ledger"), {
-          userId: cred.user.uid, userName: name, type: "OPENING",
-          detail: `ID ${loginId}`, delta: coins, createdAt: serverTimestamp()
-        });
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, `${loginId}@${DOMAIN}`, pass);
+        await setDoc(doc(db, "users", cred.user.uid), { name, loginId, authEmail: `${loginId}@${DOMAIN}`, role: "user", coins, createdAt: serverTimestamp() });
+        await addDoc(collection(db, "ledger"), { userId: cred.user.uid, userName: name, type: "OPENING", detail: `ID ${loginId}`, delta: coins, createdAt: serverTimestamp() });
         await signOut(secondaryAuth);
-        document.getElementById("newUserName").value = "";
-        document.getElementById("newUserId").value = "";
-        document.getElementById("newUserPass").value = "";
+        ["newUserName", "newUserId", "newUserPass"].forEach((id) => (document.getElementById(id).value = ""));
         log(`User created: ${name} (${loginId})`);
-      } catch (err) {
-        log("Create user error: " + err.message);
-      }
+      } catch (err) { log("Create user error: " + err.message); }
     });
 
     document.getElementById("adjustBtn").addEventListener("click", async () => {
       if (!isMaster()) return;
-      const uid = document.getElementById("adjustUserSelect").value;
-      const amt = Number(document.getElementById("adjustAmount").value);
-      const note = document.getElementById("adjustNote").value.trim() || "manual";
+      const uid = document.getElementById("adjustUserSelect").value, amt = Number(document.getElementById("adjustAmount").value), note = document.getElementById("adjustNote").value.trim() || "manual";
       if (!uid || !amt) return;
       try {
         await runTransaction(db, async (tx) => {
-          const uRef = doc(db, "users", uid);
-          const uSnap = await tx.get(uRef);
-          const uData = uSnap.data() || {};
-          const nextCoins = Number(uData.coins || 0) + amt;
+          const uRef = doc(db, "users", uid), uData = (await tx.get(uRef)).data() || {}, nextCoins = Number(uData.coins || 0) + amt;
           tx.update(uRef, { coins: nextCoins });
-          tx.set(doc(collection(db, "ledger")), {
-            userId: uid,
-            userName: uData.name || uData.loginId || uid,
-            type: amt >= 0 ? "CREDIT" : "DEBIT",
-            detail: note,
-            delta: amt,
-            createdAt: serverTimestamp()
-          });
+          tx.set(doc(collection(db, "ledger")), { userId: uid, userName: uData.name || uData.loginId || uid, type: amt >= 0 ? "CREDIT" : "DEBIT", detail: note, delta: amt, createdAt: serverTimestamp() });
         });
-        document.getElementById("adjustAmount").value = "";
-        document.getElementById("adjustNote").value = "";
+        document.getElementById("adjustAmount").value = ""; document.getElementById("adjustNote").value = "";
         log(`Adjusted ${amt} coins for ${uid}`);
-      } catch (err) {
-        log("Adjust error: " + err.message);
-      }
+      } catch (err) { log("Adjust error: " + err.message); }
     });
 
     function watchMatches() {
@@ -529,68 +368,51 @@
     }
 
     function renderMatches() {
-      const box = document.getElementById("matchList");
-      box.innerHTML = "";
+      const box = document.getElementById("matchList"); box.innerHTML = "";
       matchesCache.forEach((m) => {
         const div = document.createElement("div");
         div.className = `item ${m.id === activeMatchId ? "active" : ""}`;
         div.innerHTML = `<div><strong>${m.title}</strong><div class="muted">${m.id}</div></div>`;
-        div.addEventListener("click", () => selectMatch(m.id));
-        box.appendChild(div);
+        div.addEventListener("click", () => selectMatch(m.id)); box.appendChild(div);
       });
     }
 
     function selectMatch(matchId) {
       activeMatchId = matchId;
-      const m = matchesCache.find((x) => x.id === matchId);
+      const m = matchesCache.find((x) => x.id === matchId), { teamA, teamB } = parseTeams(m?.title || "");
       document.getElementById("activeMatchTitle").textContent = m?.title || "Match";
       document.getElementById("activeMatchId").textContent = matchId;
+      document.getElementById("teamMappingPill").textContent = teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "YES / NO";
       renderMatches();
-
       if (unsubSessions) unsubSessions();
-      unsubSessions = onSnapshot(
-        query(collection(db, "matches", matchId, "sessions"), orderBy("createdAt", "desc")),
-        (snap) => renderSessions(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
-      );
+      unsubSessions = onSnapshot(query(collection(db, "matches", matchId, "sessions"), orderBy("createdAt", "desc")), (snap) => renderSessions(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     }
 
     function renderSessions(sessions) {
-      const box = document.getElementById("sessionList");
-      box.innerHTML = "";
-      const master = isMaster();
-
+      const box = document.getElementById("sessionList"); box.innerHTML = "";
+      const master = isMaster(), activeMatch = matchesCache.find((m) => m.id === activeMatchId);
       sessions.forEach((s) => {
-        const locked = s.status !== "open";
-        const div = document.createElement("div");
-        div.className = "item";
+        const locked = s.status !== "open", closed = s.status === "settled" || s.status === "refunded", lbl = getMarketLabels(s, activeMatch?.title || "");
+        const div = document.createElement("div"); div.className = "item";
         div.innerHTML = `
-          <div>
-            <strong>${s.title}</strong>
-            <span class="badge b-${s.status}">${s.status}</span>
+          <div><strong>${s.title}</strong> <span class="badge b-market">${lbl.badge}</span> <span class="badge b-${s.status}">${s.status}</span>
             ${s.result ? `<span class="badge b-settled">RES: ${s.result}</span>` : ""}
-            <div class="muted">YES ${s.yesRate} | NO ${s.noRate} | Unit ${s.unitCoins || 100}</div>
+            <div class="muted">${lbl.hint} | YES ${s.yesRate} | NO ${s.noRate} | Unit ${s.unitCoins || 100}</div>
           </div>
           <div class="row" style="margin:0">
-            <button class="yes" ${locked ? "disabled" : ""} data-side="YES" type="button">YES</button>
-            <button class="no" ${locked ? "disabled" : ""} data-side="NO" type="button">NO</button>
-            ${master && s.status !== "settled" ? `
-              <button class="warn" data-act="suspend" type="button">${s.status === "suspended" ? "Open" : "Suspend"}</button>
-              <button class="ghost" data-act="settle-yes" type="button">Settle YES</button>
-              <button class="ghost" data-act="settle-no" type="button">Settle NO</button>
-            ` : ""}
-          </div>
-        `;
-        div.querySelectorAll("[data-side]").forEach((b) => {
-          b.addEventListener("click", () => bookSession(s.id, b.dataset.side));
-        });
-        if (master && s.status !== "settled") {
-          div.querySelector('[data-act="suspend"]')?.addEventListener("click", () =>
-            updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), {
-              status: s.status === "suspended" ? "open" : "suspended"
-            })
-          );
+            <button class="yes" ${locked ? "disabled" : ""} data-side="YES" type="button">${lbl.yesText}</button>
+            <button class="no" ${locked ? "disabled" : ""} data-side="NO" type="button">${lbl.noText}</button>
+            ${master && !closed ? `<button class="warn" data-act="suspend" type="button">${s.status === "suspended" ? "Open" : "Suspend"}</button>
+              <button class="ghost" data-act="settle-yes" type="button">Settle ${lbl.yesText}</button>
+              <button class="ghost" data-act="settle-no" type="button">Settle ${lbl.noText}</button>
+              <button class="ghost" data-act="refund-tie" type="button">Tie = Refund</button>` : ""}
+          </div>`;
+        div.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => bookSession(s.id, b.dataset.side)));
+        if (master && !closed) {
+          div.querySelector('[data-act="suspend"]')?.addEventListener("click", () => updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { status: s.status === "suspended" ? "open" : "suspended" }));
           div.querySelector('[data-act="settle-yes"]')?.addEventListener("click", () => settleSession(s.id, "YES"));
           div.querySelector('[data-act="settle-no"]')?.addEventListener("click", () => settleSession(s.id, "NO"));
+          div.querySelector('[data-act="refund-tie"]')?.addEventListener("click", () => refundTieSession(s.id));
         }
         box.appendChild(div);
       });
@@ -600,78 +422,39 @@
       if (unsubUsers) unsubUsers();
       unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
         usersCache = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
-        document.getElementById("usersBody").innerHTML = usersCache.map((u) => `
-          <tr>
-            <td>${u.name || "-"}</td>
-            <td>${u.loginId || u.authEmail || u.uid}</td>
-            <td>${u.role || "player"}</td>
-            <td>${u.uid === MASTER_UID || u.role === "master" ? "∞" : (u.coins ?? 0)}</td>
-          </tr>
-        `).join("");
-
-        document.getElementById("adjustUserSelect").innerHTML = usersCache
-          .filter((u) => u.uid !== MASTER_UID && (u.role || "").toLowerCase() !== "master")
-          .map((u) => `<option value="${u.uid}">${u.name || u.loginId || u.uid} (${u.coins ?? 0})</option>`)
-          .join("");
+        document.getElementById("usersBody").innerHTML = usersCache.map((u) => `<tr><td>${u.name || "-"}</td><td>${u.loginId || u.authEmail || u.uid}</td><td>${u.role || "player"}</td><td>${u.uid === MASTER_UID || u.role === "master" ? "∞" : (u.coins ?? 0)}</td></tr>`).join("");
+        document.getElementById("adjustUserSelect").innerHTML = usersCache.filter((u) => u.uid !== MASTER_UID && (u.role || "").toLowerCase() !== "master").map((u) => `<option value="${u.uid}">${u.name || u.loginId || u.uid} (${u.coins ?? 0})</option>`).join("");
       });
     }
 
     function watchLedger() {
       if (unsubLedger) unsubLedger();
       unsubLedger = onSnapshot(query(collection(db, "ledger"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
-        const rows = snap.docs.map((d) => d.data());
-        const filtered = isMaster() ? rows : rows.filter((r) => r.userId === currentUser.uid);
-        document.getElementById("ledgerBody").innerHTML = filtered.map((r) => `
-          <tr>
-            <td class="muted">${r.createdAt?.toDate ? r.createdAt.toDate().toLocaleTimeString() : "-"}</td>
-            <td>${r.userName || r.userId}</td>
-            <td>${r.type}</td>
-            <td>${r.detail || ""}</td>
-            <td>${r.delta >= 0 ? "+" : ""}${r.delta ?? 0}</td>
-          </tr>
-        `).join("");
+        const rows = snap.docs.map((d) => d.data()), filtered = isMaster() ? rows : rows.filter((r) => r.userId === currentUser.uid);
+        document.getElementById("ledgerBody").innerHTML = filtered.map((r) => `<tr><td class="muted">${r.createdAt?.toDate ? r.createdAt.toDate().toLocaleTimeString() : "-"}</td><td>${r.userName || r.userId}</td><td>${r.type}</td><td>${r.detail || ""}</td><td>${r.delta >= 0 ? "+" : ""}${r.delta ?? 0}</td></tr>`).join("");
       });
     }
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
-      if (!user) {
-        statusEl.textContent = "Logged out";
-        authBox.classList.remove("hidden");
-        appBox.classList.add("hidden");
-        masterPanel.classList.add("hidden");
-        return;
-      }
-
-      authBox.classList.add("hidden");
-      appBox.classList.remove("hidden");
-      uidText.textContent = user.uid;
-      statusAppEl.textContent = "Loading profile...";
-
+      if (!user) { statusEl.textContent = "Logged out"; authBox.classList.remove("hidden"); appBox.classList.add("hidden"); masterPanel.classList.add("hidden"); return; }
+      authBox.classList.add("hidden"); appBox.classList.remove("hidden"); uidText.textContent = user.uid; statusAppEl.textContent = "Loading profile...";
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
         if (!snap.exists()) {
           currentProfile = { role: user.uid === MASTER_UID ? "master" : "player", coins: 0 };
-          roleText.textContent = currentProfile.role;
-          coinsText.textContent = user.uid === MASTER_UID ? "∞" : "0";
-          statusAppEl.textContent = "Profile missing in Firestore";
-          log("users doc nahi mila UID ke liye: " + user.uid);
+          roleText.textContent = currentProfile.role; coinsText.textContent = user.uid === MASTER_UID ? "∞" : "0";
+          statusAppEl.textContent = "Profile missing in Firestore"; log("users doc nahi mila UID ke liye: " + user.uid);
         } else {
-          currentProfile = snap.data();
-          const master = isMaster();
-          roleText.textContent = currentProfile.role || "player";
-          coinsText.textContent = master ? "∞" : (currentProfile.coins ?? 0);
+          currentProfile = snap.data(); const master = isMaster();
+          roleText.textContent = currentProfile.role || "player"; coinsText.textContent = master ? "∞" : (currentProfile.coins ?? 0);
           statusAppEl.textContent = "Ready";
           document.querySelectorAll(".master-only").forEach((n) => n.classList.toggle("hidden", !master));
           masterPanel.classList.toggle("hidden", !master);
           if (master) watchUsers();
         }
-        watchMatches();
-        watchLedger();
-      } catch (err) {
-        statusAppEl.textContent = "Profile error";
-        log("Firestore read error: " + err.message);
-      }
+        watchMatches(); watchLedger();
+      } catch (err) { statusAppEl.textContent = "Profile error"; log("Firestore read error: " + err.message); }
     });
   </script>
 </body>
