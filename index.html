@@ -396,6 +396,7 @@
     }
 
     async function bookSession(sessionId, side, typedStake) {
+      if (!currentUser?.uid) return log("Pehle login karo");
       const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId), userRef = doc(db, "users", currentUser.uid);
       const entryRef = doc(collection(db, "matches", activeMatchId, "sessions", sessionId, "entries")), ledgerRef = doc(collection(db, "ledger"));
       try {
@@ -425,6 +426,7 @@
     }
 
     async function executePalat(sessionId, entryId) {
+      if (!currentUser?.uid) return log("Pehle login karo");
       const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId);
       const entryRef = doc(db, "matches", activeMatchId, "sessions", sessionId, "entries", entryId);
       const ledgerRef = doc(collection(db, "ledger"));
@@ -650,18 +652,26 @@
         for (const [sid, fn] of entryUnsubs.entries()) {
           if (!activeIds.has(sid)) { fn(); entryUnsubs.delete(sid); myEntriesMap.delete(sid); }
         }
-        sessionsCache.forEach((s) => {
-          if (entryUnsubs.has(s.id)) return;
-          const fn = onSnapshot(
-            collection(db, "matches", matchId, "sessions", s.id, "entries"),
-            (eSnap) => {
-              myEntriesMap.set(s.id, eSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.userId === currentUser.uid));
-              renderMyEntries();
-            },
-            (err) => log(`Entries error (${s.id}): ` + err.message)
-          );
-          entryUnsubs.set(s.id, fn);
-        });
+        const uid = currentUser?.uid;
+        if (uid) {
+          sessionsCache.forEach((s) => {
+            if (entryUnsubs.has(s.id)) return;
+            const entriesCol = collection(db, "matches", matchId, "sessions", s.id, "entries");
+            const entriesQuery = isMaster() ? entriesCol : query(entriesCol, where("userId", "==", uid));
+            const fn = onSnapshot(
+              entriesQuery,
+              (eSnap) => {
+                const activeUid = currentUser?.uid;
+                if (!activeUid) return;
+                const rows = eSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                myEntriesMap.set(s.id, rows.filter((e) => e.userId === activeUid));
+                renderMyEntries();
+              },
+              (err) => log(`Entries error (${s.id}): ` + err.message)
+            );
+            entryUnsubs.set(s.id, fn);
+          });
+        }
         renderSessions();
         renderMyEntries();
       }, (err) => log("Sessions error: " + err.message));
