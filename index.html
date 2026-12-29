@@ -106,8 +106,8 @@
           <div class="row" style="margin:0">
             <input id="sessTitle" type="text" placeholder="Session / Chase (e.g. 1-6 Over Runs)" style="flex:2; min-width:160px" />
             <input id="sessLine" type="number" value="48" placeholder="Line" style="width:84px" />
-            <input id="yesRate" type="number" step="0.01" value="0.90" placeholder="YES bhav" style="width:92px" />
-            <input id="noRate" type="number" step="0.01" value="0.90" placeholder="NO bhav" style="width:92px" />
+            <input id="yesRate" type="number" step="0.01" min="0.01" max="10" value="0.90" placeholder="YES bhav" style="width:92px" />
+            <input id="noRate" type="number" step="0.01" min="0.01" max="10" value="0.90" placeholder="NO bhav" style="width:92px" />
             <input id="unitCoins" type="number" value="100" placeholder="Min/Unit" style="width:92px" />
           </div>
           <div class="row" style="margin:0">
@@ -261,7 +261,6 @@
       if (session.allowPalat !== true) return { ok: false, reason: "Master ki permission nahi hai" };
       if (!["chase", "winner", "session"].includes(mType)) return { ok: false, reason: "Palat not allowed" };
       if (session.status !== "open") return { ok: false, reason: "Market LOCKED hai" };
-      if (!(safeRate(entry.rate, 0.95) < 1.0)) return { ok: false, reason: "Palat sirf bhav < 1.0 pe" };
       return { ok: true };
     }
 
@@ -437,16 +436,49 @@
           if (detectMarketType(sess) === "toss") throw new Error("Toss mein palat band hai");
           const guard = canExecutePalat(sess, entry);
           if (!guard.ok) throw new Error(guard.reason);
-          const total = Number(entry.coins || 0), mainSafe = Math.floor(total / 2), palatActive = total - mainSafe;
+
+          const total = Number(entry.coins || 0);
           const oppSide = entry.side === "YES" ? "NO" : "YES";
           const oppRate = oppSide === "YES" ? safeRate(sess.yesRate, 0.9) : safeRate(sess.noRate, 0.9);
-          tx.update(entryRef, { palated: true, mainSafe, palatActive, palatSide: oppSide, palatRate: oppRate, palatAt: serverTimestamp() });
+
+          const riskRatio = oppRate < 1 ? (1 - oppRate) : 1;
+          const activeStake = Math.max(0, Math.round(total * riskRatio));
+          const refundNow = oppRate < 1 ? Math.max(0, total - activeStake) : 0;
+
+          const targetUid = entry.userId || currentUser.uid;
+          const userRef = doc(db, "users", targetUid);
+          const uSnap = await tx.get(userRef);
+          const uData = uSnap.data() || {};
+          const isTargetMaster = targetUid === MASTER_UID || (uData.role || "").toLowerCase() === "master";
+          const curCoins = Number(uData.coins || 0);
+
+          tx.update(entryRef, {
+            palated: true,
+            side: oppSide,
+            rate: oppRate,
+            coins: activeStake,
+            mainSafe: 0,
+            palatActive: activeStake,
+            palatSide: oppSide,
+            palatRate: oppRate,
+            palatRefunded: refundNow,
+            palatAt: serverTimestamp()
+          });
+
+          if (refundNow > 0 && !isTargetMaster) {
+            tx.update(userRef, { coins: curCoins + refundNow });
+          }
+
           tx.set(ledgerRef, {
-            userId: entry.userId, userName: entry.userName || entry.userId,
-            type: "PALAT", detail: `${sess.title} split ${mainSafe}/${palatActive} -> ${oppSide} @ ${oppRate}`, delta: 0, createdAt: serverTimestamp()
+            userId: targetUid,
+            userName: entry.userName || uData.name || uData.loginId || targetUid,
+            type: "PALAT_OVERRIDE",
+            detail: `${sess.title} -> ONLY ${oppSide} @ ${oppRate} (Active ${activeStake}, Refund ${refundNow})`,
+            delta: refundNow,
+            createdAt: serverTimestamp()
           });
         });
-        log(`Palat executed on ${entryId}`);
+        log(`Palat override executed on ${entryId}`);
       } catch (err) { log("Palat error: " + err.message); }
     }
 
@@ -458,14 +490,9 @@
         if (Number(resultRuns) === Number(entry.line)) return { payout: total, delta: 0, label: "PUSH_LINE" };
         outcomeSide = Number(resultRuns) > Number(entry.line) ? "YES" : "NO";
       }
-      if (!entry.palated) {
-        const won = entry.side === outcomeSide, profit = Math.round(total * rate);
-        return { payout: won ? total + profit : 0, delta: won ? profit : -total, label: won ? "WIN" : "LOSS" };
-      }
-      const safe = Number(entry.mainSafe ?? Math.floor(total / 2)), palat = Number(entry.palatActive ?? (total - safe));
-      const pRate = safeRate(entry.palatRate, rate), oppSide = entry.palatSide || (entry.side === "YES" ? "NO" : "YES");
-      const payout = (entry.side === outcomeSide ? safe + Math.round(safe * rate) : 0) + (oppSide === outcomeSide ? palat + Math.round(palat * pRate) : 0);
-      return { payout, delta: payout - total, label: payout >= total ? "PALAT_WIN" : "PALAT_LOSS" };
+      const won = entry.side === outcomeSide;
+      const profit = Math.round(total * rate);
+      return { payout: won ? total + profit : 0, delta: won ? profit : -total, label: won ? "WIN" : "LOSS" };
     }
 
     async function settleSession(sessionId, result, resultRuns = null) {
@@ -665,7 +692,7 @@
           </div>
           <div class="trade-bar">
             <input class="stake-box" type="number" inputmode="numeric" min="${MIN_STAKE}" step="1" value="${draft}" placeholder="Points (min 100)" style="width:140px" ${locked ? "disabled" : ""} />
-            <span class="muted profit-txt">YES Profit: <strong>${Math.round(stakeNum * yR)}</strong> | NO Profit: <strong>${Math.round(stakeNum * nR)}</strong></span>
+            <span class="muted profit-txt">YES: <strong>+${Math.round(stakeNum * yR)}</strong> (Ret ${stakeNum + Math.round(stakeNum * yR)}) | NO: <strong>+${Math.round(stakeNum * nR)}</strong> (Ret ${stakeNum + Math.round(stakeNum * nR)})</span>
             <button class="yes" ${locked ? "disabled" : ""} data-side="YES" type="button">BOOK ${lbl.yesText}</button>
             <button class="no" ${locked ? "disabled" : ""} data-side="NO" type="button">BOOK ${lbl.noText}</button>
           </div>
@@ -677,6 +704,9 @@
                 <input class="run-settle-inp" type="number" placeholder="Final runs" style="width:96px" />
                 <button class="ghost" data-act="settle-runs" type="button">Settle Runs</button>` : ""}
               ${mType !== "toss" ? `<button class="ghost" data-act="toggle-palat" type="button">${s.allowPalat === true ? "Palat: ON" : "Palat: OFF"}</button>` : ""}
+              <input class="yes-rate-edit" type="number" step="0.01" min="0.01" max="10" value="${yR}" title="YES bhav" style="width:74px" />
+              <input class="no-rate-edit" type="number" step="0.01" min="0.01" max="10" value="${nR}" title="NO bhav" style="width:74px" />
+              <button class="ghost" data-act="save-rate" type="button">Save Bhav</button>
               <button class="ghost" data-act="suspend" type="button">${s.status === "suspended" ? "Open" : "Suspend"}</button>
               <button class="ghost" data-act="settle-yes" type="button">Settle ${lbl.yesText}</button>
               <button class="ghost" data-act="settle-no" type="button">Settle ${lbl.noText}</button>
@@ -688,7 +718,7 @@
         stakeInp?.addEventListener("input", () => {
           stakeDrafts.set(s.id, stakeInp.value);
           const n = Number(stakeInp.value) || 0;
-          profitTxt.innerHTML = `YES Profit: <strong>${Math.round(n * yR)}</strong> | NO Profit: <strong>${Math.round(n * nR)}</strong>`;
+          profitTxt.innerHTML = `YES: <strong>+${Math.round(n * yR)}</strong> (Ret ${n + Math.round(n * yR)}) | NO: <strong>+${Math.round(n * nR)}</strong> (Ret ${n + Math.round(n * nR)})`;
         });
         div.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => bookSession(s.id, b.dataset.side, stakeInp?.value)));
 
@@ -705,6 +735,15 @@
             const nextVal = s.allowPalat !== true;
             await updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { allowPalat: nextVal });
             log(`Palat ${nextVal ? "ON" : "OFF"} for ${s.title}`);
+          });
+          div.querySelector('[data-act="save-rate"]')?.addEventListener("click", async () => {
+            const nextYes = safeRate(div.querySelector(".yes-rate-edit")?.value, NaN);
+            const nextNo = safeRate(div.querySelector(".no-rate-edit")?.value, NaN);
+            if (!Number.isFinite(nextYes) || !Number.isFinite(nextNo)) return log("Valid bhav daalo (0.01 - 10)");
+            try {
+              await updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { yesRate: nextYes, noRate: nextNo, updatedAt: serverTimestamp() });
+              log(`Bhav updated (${s.title}): YES ${nextYes} | NO ${nextNo}`);
+            } catch (err) { log("Bhav update error: " + err.message); }
           });
           div.querySelector('[data-act="suspend"]')?.addEventListener("click", () => updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { status: s.status === "suspended" ? "open" : "suspended" }));
           div.querySelector('[data-act="settle-yes"]')?.addEventListener("click", () => settleSession(s.id, "YES"));
@@ -726,14 +765,21 @@
         list.forEach((e) => {
           count += 1;
           const palatCheck = canExecutePalat(s, e);
+          const oppSide = e.side === "YES" ? "NO" : "YES";
+          const oppRate = oppSide === "YES" ? safeRate(s.yesRate, 0.9) : safeRate(s.noRate, 0.9);
+          const riskRatio = oppRate < 1 ? (1 - oppRate) : 1;
+          const activeStake = Math.max(0, Math.round(Number(e.coins || 0) * riskRatio));
+          const refundNow = oppRate < 1 ? Math.max(0, Number(e.coins || 0) - activeStake) : 0;
+
           const div = document.createElement("div"); div.className = "item";
           div.innerHTML = `
             <div class="item-top">
               <div>
                 <strong>${s.title}</strong> — <span class="badge b-market">${e.side}</span>
-                ${e.palated ? `<span class="badge b-open">PALATED (${e.mainSafe}/${e.palatActive})</span>` : ""}
+                ${e.palated ? `<span class="badge b-open">PALATED -> ${e.palatSide || e.side} @ ${e.palatRate ?? e.rate} (Ref ${e.palatRefunded ?? 0})</span>` : ""}
                 ${e.settled ? `<span class="badge b-settled">${e.settleLabel || "SETTLED"} (${e.payout ?? 0})</span>` : ""}
                 <div class="muted">Stake: ${e.coins} | Bhav: ${e.rate} ${e.line !== null && e.line !== undefined ? `| Frozen Line: ${e.line} (#${e.ballSeq ?? 0})` : ""}</div>
+                ${showPalatBtn && palatCheck.ok ? `<div class="muted">Palat preview: ONLY ${oppSide} @ ${oppRate} | Active ${activeStake} | Instant Refund ${refundNow}</div>` : ""}
               </div>
               ${showPalatBtn ? `<button class="palat" type="button" ${palatCheck.ok ? "" : "disabled"} title="${palatCheck.reason || ""}">Palat</button>` : ""}
             </div>`;
