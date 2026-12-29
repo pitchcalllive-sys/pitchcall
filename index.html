@@ -41,6 +41,7 @@
     .b-suspended { background: rgba(245,158,11,.2); color: #fbbf24; }
     .b-settled { background: rgba(148,163,184,.2); color: #cbd5e1; }
     .b-refunded { background: rgba(59,130,246,.2); color: #93c5fd; }
+    .b-archived { background: rgba(100,116,139,.25); color: #94a3b8; }
     .b-market { background: rgba(168,85,247,.2); color: #d8b4fe; }
     .trade-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
     .admin-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px dashed var(--border); padding-top: 8px; }
@@ -81,7 +82,10 @@
 
     <section id="tab-terminal" class="grid-2">
       <div class="card stack">
-        <h3 style="margin:0">Matches</h3>
+        <div class="row" style="margin:0; justify-content:space-between">
+          <h3 style="margin:0">Matches</h3>
+          <button id="toggleArchivedBtn" type="button" class="ghost" style="padding:5px 9px;font-size:12px">Show Archived</button>
+        </div>
         <div id="masterPanel" class="hidden stack">
           <input id="matchTitle" type="text" placeholder="Match title (e.g. HH vs MS)" />
           <button id="createMatchBtn" type="button" class="yes">Create Match</button>
@@ -92,12 +96,15 @@
       <div class="card stack">
         <div class="row" style="margin:0; justify-content:space-between">
           <div><h3 id="activeMatchTitle" style="margin:0">Select a Match</h3><span class="muted" id="activeMatchId"></span></div>
-          <span class="pill" id="teamMappingPill">YES / NO</span>
+          <div class="row" style="margin:0">
+            <button id="toggleClosedBtn" type="button" class="ghost" style="padding:5px 9px;font-size:12px">Show Closed</button>
+            <span class="pill" id="teamMappingPill">YES / NO</span>
+          </div>
         </div>
 
         <div id="masterSessionForm" class="stack master-only hidden">
           <div class="row" style="margin:0">
-            <input id="sessTitle" type="text" placeholder="Session (e.g. 1-6 Over Runs)" style="flex:2; min-width:160px" />
+            <input id="sessTitle" type="text" placeholder="Session / Chase (e.g. 1-6 Over Runs)" style="flex:2; min-width:160px" />
             <input id="sessLine" type="number" value="48" placeholder="Line" style="width:84px" />
             <input id="yesRate" type="number" step="0.01" value="0.90" placeholder="YES bhav" style="width:92px" />
             <input id="noRate" type="number" step="0.01" value="0.90" placeholder="NO bhav" style="width:92px" />
@@ -105,6 +112,7 @@
           </div>
           <div class="row" style="margin:0">
             <button id="createWinnerBtn" type="button" class="yes">+ Winner</button>
+            <button id="createChaseBtn" type="button" class="palat">+ Chase</button>
             <button id="createTossBtn" type="button">+ Toss</button>
             <button id="createSessionBtn" type="button" class="warn">+ Session</button>
           </div>
@@ -119,7 +127,7 @@
 
         <div id="sessionList" class="stack"></div>
 
-        <div class="stack">
+        <div id="myEntriesSection" class="stack hidden">
           <h4 style="margin:0">My Active Slips (Snapshot + Palat)</h4>
           <div id="myEntriesList" class="stack"></div>
         </div>
@@ -175,8 +183,8 @@
       onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, collection,
-      onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp
+      getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
+      collection, onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const FIREBASE_CONFIG = {
@@ -195,31 +203,48 @@
     const logEl = document.getElementById("log"), authLogEl = document.getElementById("authLog");
 
     let currentUser = null, currentProfile = null, activeMatchId = null, matchesCache = [], usersCache = [], sessionsCache = [];
-    let unsubMatches = null, unsubSessions = null, unsubLedger = null, unsubUsers = null, lastLogKey = "";
+    let unsubMatches = null, unsubSessions = null, unsubLedger = null, unsubUsers = null, entryUnsubs = new Map(), lastLogKey = "";
+    let showArchived = false, showClosed = false;
     const stakeDrafts = new Map(), myEntriesMap = new Map();
 
     const isMaster = () => currentUser?.uid === MASTER_UID || (currentProfile?.role || "").toLowerCase() === "master";
     const toAuthEmail = (raw) => raw.trim().toLowerCase().includes("@") ? raw.trim().toLowerCase() : `${raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")}@${DOMAIN}`;
+    const cleanTeam = (s) => String(s || "").replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, "").trim().toUpperCase();
+    const extractLineFromTitle = (t = "") => Number((String(t).match(/\b(\d{2,3})\b/) || [])[1] || 0);
+    const safeRate = (v, fb = 0.95) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 && n <= 10 ? n : fb;
+    };
 
     function parseTeams(title = "") {
-      const clean = String(title).split("(")[0].replace(/\b(match\s*winner|haar.?jeet|toss|bbl.*|1st\s*inn.*|2nd\s*inn.*)\b/gi, "").trim();
-      const [a, b] = clean.split(/\s+(?:vs|v)\s+/i);
-      return a && b ? { teamA: a.trim().toUpperCase(), teamB: b.trim().toUpperCase() } : { teamA: "YES", teamB: "NO" };
+      const clean = String(title).split("(")[0].replace(/\b(match\s*winner|haar.?jeet|toss|chase|target|bbl.*|1st\s*inn.*|2nd\s*inn.*)\b/gi, "").trim();
+      const [rawA, rawB] = clean.split(/\s+(?:vs|v)\s+/i);
+      const a = cleanTeam(rawA), b = cleanTeam(rawB);
+      return a && b ? { teamA: a, teamB: b } : { teamA: "YES", teamB: "NO" };
     }
 
     function detectMarketType(session = {}) {
-      if (["winner", "toss", "session"].includes(session.marketType)) return session.marketType;
+      if (["winner", "toss", "session", "chase"].includes(session.marketType)) return session.marketType;
       const t = String(session.title || "");
       if (/\btoss\b/i.test(t)) return "toss";
+      if (/\b(chase|target|run\s*chase)\b/i.test(t)) return "chase";
       if (/\b(winner|haar.?jeet)\b/i.test(t)) return "winner";
       return "session";
     }
 
+    function getSessionLine(session = {}) {
+      if (Number(session.line) > 0) return Number(session.line);
+      return extractLineFromTitle(session.title) || 48;
+    }
+
     function getMarketLabels(session = {}, matchTitle = "") {
       const type = detectMarketType(session), { teamA, teamB } = parseTeams(session.title || matchTitle);
-      if (type === "toss") return { badge: "TOSS", yesText: teamA !== "YES" ? `${teamA} Toss` : "YES", noText: teamB !== "NO" ? `${teamB} Toss` : "NO", hint: teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "Toss" };
-      if (type === "winner") return { badge: "WINNER", yesText: teamA, noText: teamB, hint: teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "Win / Loss" };
-      return { badge: "SESSION", yesText: "YES", noText: "NO", hint: `Line ${session.line ?? "-"} | Ball #${session.ballSeq ?? 0}` };
+      const yR = safeRate(session.yesRate, 0.95), nR = safeRate(session.noRate, 0.95);
+      const badRate = Number(session.yesRate) > 10 || Number(session.noRate) > 10 ? " (RATE CHECK!)" : "";
+      if (type === "toss") return { badge: "TOSS", yesText: teamA !== "YES" ? `${teamA} Toss` : "YES", noText: teamB !== "NO" ? `${teamB} Toss` : "NO", hint: `${teamA !== "YES" ? `YES=${teamA} | NO=${teamB} | ` : ""}YES ${yR} | NO ${nR}${badRate}` };
+      if (type === "chase") return { badge: "CHASE", yesText: teamA !== "YES" ? `${teamA} Chase` : "YES", noText: teamB !== "NO" ? `${teamB} Defend` : "NO", hint: `Target ${getSessionLine(session)} | YES ${yR} | NO ${nR}${badRate}` };
+      if (type === "winner") return { badge: "WINNER", yesText: teamA, noText: teamB, hint: `${teamA !== "YES" ? `YES=${teamA} | NO=${teamB} | ` : ""}YES ${yR} | NO ${nR}${badRate}` };
+      return { badge: "SESSION", yesText: "YES", noText: "NO", hint: `Line ${getSessionLine(session)} | Ball #${session.ballSeq ?? 0} | YES ${yR} | NO ${nR}${badRate}` };
     }
 
     function validateStake(rawStake, walletBal, master) {
@@ -231,9 +256,11 @@
 
     function canExecutePalat(session, entry) {
       if (!entry || entry.settled || entry.palated) return { ok: false, reason: "Already settled/palated" };
-      if (detectMarketType(session) === "toss") return { ok: false, reason: "Toss mein palat band hai" };
+      const mType = detectMarketType(session);
+      if (mType === "toss") return { ok: false, reason: "Toss mein palat band hai" };
+      if (!["chase", "winner", "session"].includes(mType)) return { ok: false, reason: "Palat not allowed" };
       if (session.status !== "open") return { ok: false, reason: "Market LOCKED hai" };
-      if (!(Number(entry.rate) < 1.0)) return { ok: false, reason: "Palat sirf bhav < 1.0 pe" };
+      if (!(safeRate(entry.rate, 0.95) < 1.0)) return { ok: false, reason: "Palat sirf bhav < 1.0 pe" };
       return { ok: true };
     }
 
@@ -250,6 +277,17 @@
       btn.classList.add("active");
       ["terminal", "ledger", "users"].forEach((name) => document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== btn.dataset.tab));
     }));
+
+    document.getElementById("toggleArchivedBtn").addEventListener("click", (e) => {
+      showArchived = !showArchived;
+      e.currentTarget.textContent = showArchived ? "Hide Archived" : "Show Archived";
+      renderMatches();
+    });
+    document.getElementById("toggleClosedBtn").addEventListener("click", (e) => {
+      showClosed = !showClosed;
+      e.currentTarget.textContent = showClosed ? "Hide Closed" : "Show Closed";
+      renderSessions();
+    });
 
     document.querySelectorAll(".slot-preset").forEach((btn) => btn.addEventListener("click", () => {
       document.getElementById("sessTitle").value = btn.dataset.slot;
@@ -285,15 +323,38 @@
       } catch (err) { log("Create match error: " + err.message); }
     });
 
+    async function archiveMatch(matchId) {
+      if (!isMaster()) return;
+      await updateDoc(doc(db, "matches", matchId), { status: "archived", archivedAt: serverTimestamp() });
+      if (activeMatchId === matchId) { activeMatchId = null; sessionsCache = []; clearEntryUnsubs(); renderSessions(); renderMyEntries(); }
+      log(`Match archived: ${matchId}`);
+    }
+
+    async function deleteMatchDeep(matchId) {
+      if (!isMaster()) return;
+      if (!confirm("Match aur uske saare sessions/entries delete karne hain?")) return;
+      const sessSnap = await getDocs(collection(db, "matches", matchId, "sessions"));
+      for (const sDoc of sessSnap.docs) {
+        const entriesSnap = await getDocs(collection(db, "matches", matchId, "sessions", sDoc.id, "entries"));
+        const batch = writeBatch(db);
+        entriesSnap.docs.forEach((eDoc) => batch.delete(eDoc.ref));
+        batch.delete(sDoc.ref);
+        await batch.commit();
+      }
+      await deleteDoc(doc(db, "matches", matchId));
+      if (activeMatchId === matchId) { activeMatchId = null; sessionsCache = []; clearEntryUnsubs(); renderSessions(); renderMyEntries(); }
+      log(`Match deleted: ${matchId}`);
+    }
+
     async function createSessionMarket(marketType) {
       if (!activeMatchId || !isMaster()) return;
       const rawTitle = document.getElementById("sessTitle").value.trim();
-      const line = Number(document.getElementById("sessLine").value) || 0;
-      const yesRate = Number(document.getElementById("yesRate").value) || 0.9;
-      const noRate = Number(document.getElementById("noRate").value) || 0.9;
+      const line = Math.max(1, Number(document.getElementById("sessLine").value) || 48);
+      const yesRate = safeRate(document.getElementById("yesRate").value, 0.9);
+      const noRate = safeRate(document.getElementById("noRate").value, 0.9);
       const unitCoins = Math.max(MIN_STAKE, Number(document.getElementById("unitCoins").value) || MIN_STAKE);
       const { teamA, teamB } = parseTeams(matchesCache.find((m) => m.id === activeMatchId)?.title || "");
-      const title = rawTitle || (marketType === "winner" ? (teamA !== "YES" ? `Match Winner ${teamA} vs ${teamB}` : "Match Winner") : marketType === "toss" ? (teamA !== "YES" ? `Toss ${teamA} vs ${teamB}` : "Toss") : "");
+      const title = rawTitle || (marketType === "winner" ? (teamA !== "YES" ? `Match Winner ${teamA} vs ${teamB}` : "Match Winner") : marketType === "chase" ? (teamA !== "YES" ? `Chase ${teamA} vs ${teamB}` : "Chase Target") : marketType === "toss" ? (teamA !== "YES" ? `Toss ${teamA} vs ${teamB}` : "Toss") : "");
       if (!title) return log("Session title daalo");
       try {
         await addDoc(collection(db, "matches", activeMatchId, "sessions"), {
@@ -306,11 +367,14 @@
     }
 
     document.getElementById("createWinnerBtn").addEventListener("click", () => createSessionMarket("winner"));
+    document.getElementById("createChaseBtn").addEventListener("click", () => createSessionMarket("chase"));
     document.getElementById("createTossBtn").addEventListener("click", () => createSessionMarket("toss"));
     document.getElementById("createSessionBtn").addEventListener("click", () => createSessionMarket("session"));
 
     async function updateSessionBallState(sessionId, { nextLine, nextStatus, event = "BALL", bumpBall = false }) {
       if (!isMaster()) return;
+      const parsedLine = Number(nextLine);
+      if (!Number.isFinite(parsedLine) || parsedLine <= 0) return log("Line 0 ya khali nahi ho sakti");
       const sessRef = doc(db, "matches", activeMatchId, "sessions", sessionId);
       try {
         await runTransaction(db, async (tx) => {
@@ -318,17 +382,16 @@
           if (!snap.exists()) throw new Error("Session not found");
           const cur = snap.data();
           if (cur.status === "settled" || cur.status === "refunded") throw new Error("Already closed");
-          const line = Number.isFinite(Number(nextLine)) && Number(nextLine) > 0 ? Number(nextLine) : Number(cur.line || 0);
           tx.update(sessRef, {
-            previousLine: cur.line ?? null,
-            line,
+            previousLine: getSessionLine(cur),
+            line: parsedLine,
             ballSeq: bumpBall ? Number(cur.ballSeq || 0) + 1 : Number(cur.ballSeq || 0),
             status: nextStatus || cur.status,
             lastEvent: event,
             updatedAt: serverTimestamp()
           });
         });
-        log(`Session updated (${event}) on ${sessionId}`);
+        log(`Session updated (${event}, Line ${parsedLine}) on ${sessionId}`);
       } catch (err) { log("Update error: " + err.message); }
     }
 
@@ -343,8 +406,8 @@
           const uData = userSnap.data() || {}, master = currentUser.uid === MASTER_UID || (uData.role || "").toLowerCase() === "master", bal = Number(uData.coins || 0);
           const check = validateStake(typedStake, bal, master);
           if (!check.ok) throw new Error(check.reason);
-          const stake = check.stake, rate = side === "YES" ? Number(sess.yesRate || 0.9) : Number(sess.noRate || 0.9);
-          const snapLine = mType === "session" ? Number(sess.line || 0) : null, snapBall = Number(sess.ballSeq || 0);
+          const stake = check.stake, rate = side === "YES" ? safeRate(sess.yesRate, 0.9) : safeRate(sess.noRate, 0.9);
+          const snapLine = (mType === "session" || mType === "chase") ? getSessionLine(sess) : null, snapBall = Number(sess.ballSeq || 0);
           if (!master) tx.update(userRef, { coins: bal - stake });
           tx.set(entryRef, {
             userId: currentUser.uid, userName: uData.name || uData.loginId || currentUser.email,
@@ -374,12 +437,11 @@
           if (!guard.ok) throw new Error(guard.reason);
           const total = Number(entry.coins || 0), mainSafe = Math.floor(total / 2), palatActive = total - mainSafe;
           const oppSide = entry.side === "YES" ? "NO" : "YES";
-          const oppRate = oppSide === "YES" ? Number(sess.yesRate || 0.9) : Number(sess.noRate || 0.9);
+          const oppRate = oppSide === "YES" ? safeRate(sess.yesRate, 0.9) : safeRate(sess.noRate, 0.9);
           tx.update(entryRef, { palated: true, mainSafe, palatActive, palatSide: oppSide, palatRate: oppRate, palatAt: serverTimestamp() });
           tx.set(ledgerRef, {
             userId: entry.userId, userName: entry.userName || entry.userId,
-            type: "PALAT", detail: `${sess.title} split ${mainSafe}/${palatActive} -> ${oppSide} @ ${oppRate}`,
-            delta: 0, createdAt: serverTimestamp()
+            type: "PALAT", detail: `${sess.title} split ${mainSafe}/${palatActive} -> ${oppSide} @ ${oppRate}`, delta: 0, createdAt: serverTimestamp()
           });
         });
         log(`Palat executed on ${entryId}`);
@@ -387,22 +449,20 @@
     }
 
     function calcEntryPayout(entry, result, resultRuns) {
-      const total = Number(entry.coins || 0), rate = Number(entry.rate || 0.9);
+      const total = Number(entry.coins || 0), rate = safeRate(entry.rate, 0.9);
       const mType = entry.marketType || "session";
       let outcomeSide = result;
-      if (mType === "session" && Number.isFinite(Number(resultRuns)) && Number.isFinite(Number(entry.line))) {
+      if ((mType === "session" || mType === "chase") && Number.isFinite(Number(resultRuns)) && Number.isFinite(Number(entry.line))) {
         if (Number(resultRuns) === Number(entry.line)) return { payout: total, delta: 0, label: "PUSH_LINE" };
         outcomeSide = Number(resultRuns) > Number(entry.line) ? "YES" : "NO";
       }
       if (!entry.palated) {
-        const won = entry.side === outcomeSide;
-        const profit = Math.round(total * rate);
+        const won = entry.side === outcomeSide, profit = Math.round(total * rate);
         return { payout: won ? total + profit : 0, delta: won ? profit : -total, label: won ? "WIN" : "LOSS" };
       }
       const safe = Number(entry.mainSafe ?? Math.floor(total / 2)), palat = Number(entry.palatActive ?? (total - safe));
-      const pRate = Number(entry.palatRate || rate), oppSide = entry.palatSide || (entry.side === "YES" ? "NO" : "YES");
-      const mainWin = entry.side === outcomeSide, palatWin = oppSide === outcomeSide;
-      const payout = (mainWin ? safe + Math.round(safe * rate) : 0) + (palatWin ? palat + Math.round(palat * pRate) : 0);
+      const pRate = safeRate(entry.palatRate, rate), oppSide = entry.palatSide || (entry.side === "YES" ? "NO" : "YES");
+      const payout = (entry.side === outcomeSide ? safe + Math.round(safe * rate) : 0) + (oppSide === outcomeSide ? palat + Math.round(palat * pRate) : 0);
       return { payout, delta: payout - total, label: payout >= total ? "PALAT_WIN" : "PALAT_LOSS" };
     }
 
@@ -503,40 +563,72 @@
       } catch (err) { log("Adjust error: " + err.message); }
     });
 
+    function clearEntryUnsubs() {
+      entryUnsubs.forEach((fn) => fn());
+      entryUnsubs.clear();
+      myEntriesMap.clear();
+    }
+
     function watchMatches() {
       if (unsubMatches) unsubMatches();
       unsubMatches = onSnapshot(query(collection(db, "matches"), orderBy("createdAt", "desc")), (snap) => {
         matchesCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (!activeMatchId && matchesCache.length) selectMatch(matchesCache[0].id);
+        const active = matchesCache.filter((m) => m.status !== "archived");
+        if ((!activeMatchId || matchesCache.find((m) => m.id === activeMatchId)?.status === "archived") && active.length) {
+          selectMatch(active[0].id);
+        }
         renderMatches();
       });
     }
 
     function renderMatches() {
       const box = document.getElementById("matchList"); box.innerHTML = "";
-      matchesCache.forEach((m) => {
+      const master = isMaster();
+      const list = matchesCache.filter((m) => showArchived ? true : m.status !== "archived");
+      list.forEach((m) => {
         const div = document.createElement("div");
         div.className = `item ${m.id === activeMatchId ? "active" : ""}`;
-        div.innerHTML = `<div><strong>${m.title}</strong><div class="muted">${m.id}</div></div>`;
-        div.addEventListener("click", () => selectMatch(m.id)); box.appendChild(div);
+        div.innerHTML = `
+          <div class="item-top">
+            <div><strong>${m.title}</strong> ${m.status === "archived" ? '<span class="badge b-archived">ARCHIVED</span>' : ""}<div class="muted">${m.id}</div></div>
+          </div>
+          ${master ? `<div class="row" style="margin:0">
+            ${m.status !== "archived" ? '<button type="button" class="ghost act-arch" style="padding:5px 9px;font-size:12px">Archive</button>' : ""}
+            <button type="button" class="no act-del" style="padding:5px 9px;font-size:12px">Delete</button>
+          </div>` : ""}`;
+        div.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          selectMatch(m.id);
+        });
+        div.querySelector(".act-arch")?.addEventListener("click", () => archiveMatch(m.id));
+        div.querySelector(".act-del")?.addEventListener("click", () => deleteMatchDeep(m.id));
+        box.appendChild(div);
       });
     }
 
     function selectMatch(matchId) {
       activeMatchId = matchId;
+      clearEntryUnsubs();
       const m = matchesCache.find((x) => x.id === matchId), { teamA, teamB } = parseTeams(m?.title || "");
       document.getElementById("activeMatchTitle").textContent = m?.title || "Match";
       document.getElementById("activeMatchId").textContent = matchId;
       document.getElementById("teamMappingPill").textContent = teamA !== "YES" ? `YES=${teamA} | NO=${teamB}` : "YES / NO";
       renderMatches();
       if (unsubSessions) unsubSessions();
-      unsubSessions = onSnapshot(query(collection(db, "matches", matchId, "sessions"), orderBy("createdAt", "desc")), async (snap) => {
+      unsubSessions = onSnapshot(query(collection(db, "matches", matchId, "sessions"), orderBy("createdAt", "desc")), (snap) => {
         sessionsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        myEntriesMap.clear();
-        for (const s of sessionsCache) {
-          const eSnap = await getDocs(collection(db, "matches", matchId, "sessions", s.id, "entries"));
-          myEntriesMap.set(s.id, eSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.userId === currentUser.uid));
+        const activeIds = new Set(sessionsCache.map((s) => s.id));
+        for (const [sid, fn] of entryUnsubs.entries()) {
+          if (!activeIds.has(sid)) { fn(); entryUnsubs.delete(sid); myEntriesMap.delete(sid); }
         }
+        sessionsCache.forEach((s) => {
+          if (entryUnsubs.has(s.id)) return;
+          const fn = onSnapshot(collection(db, "matches", matchId, "sessions", s.id, "entries"), (eSnap) => {
+            myEntriesMap.set(s.id, eSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.userId === currentUser.uid));
+            renderMyEntries();
+          });
+          entryUnsubs.set(s.id, fn);
+        });
         renderSessions();
         renderMyEntries();
       });
@@ -545,12 +637,13 @@
     function renderSessions() {
       const box = document.getElementById("sessionList"); box.innerHTML = "";
       const master = isMaster(), activeMatch = matchesCache.find((m) => m.id === activeMatchId);
-      sessionsCache.forEach((s) => {
+      const visible = sessionsCache.filter((s) => showClosed ? true : (s.status !== "settled" && s.status !== "refunded"));
+      visible.forEach((s) => {
         const locked = s.status !== "open", closed = s.status === "settled" || s.status === "refunded";
         const lbl = getMarketLabels(s, activeMatch?.title || ""), mType = detectMarketType(s);
-        const draft = stakeDrafts.get(s.id) ?? String(s.unitCoins || MIN_STAKE);
+        const yR = safeRate(s.yesRate, 0.9), nR = safeRate(s.noRate, 0.9), lineVal = getSessionLine(s);
+        const draft = stakeDrafts.get(s.id) ?? String(Math.max(MIN_STAKE, Number(s.unitCoins) || MIN_STAKE));
         const stakeNum = Number(draft) || 0;
-        const yesProfit = Math.round(stakeNum * Number(s.yesRate || 0.9)), noProfit = Math.round(stakeNum * Number(s.noRate || 0.9));
 
         const div = document.createElement("div"); div.className = "item";
         div.innerHTML = `
@@ -560,18 +653,18 @@
               <span class="badge b-market">${lbl.badge}</span>
               <span class="badge b-${s.status}">${s.status}</span>
               ${s.result ? `<span class="badge b-settled">RES: ${s.resultRuns ?? s.result}</span>` : ""}
-              <div class="muted">${lbl.hint} | YES ${s.yesRate} | NO ${s.noRate} | Min ${s.unitCoins || MIN_STAKE}</div>
+              <div class="muted">${lbl.hint} | Min ${MIN_STAKE}</div>
             </div>
           </div>
           <div class="trade-bar">
             <input class="stake-box" type="number" inputmode="numeric" min="${MIN_STAKE}" step="1" value="${draft}" placeholder="Points (min 100)" style="width:140px" ${locked ? "disabled" : ""} />
-            <span class="muted profit-txt">YES Profit: <strong>${yesProfit}</strong> | NO Profit: <strong>${noProfit}</strong></span>
+            <span class="muted profit-txt">YES Profit: <strong>${Math.round(stakeNum * yR)}</strong> | NO Profit: <strong>${Math.round(stakeNum * nR)}</strong></span>
             <button class="yes" ${locked ? "disabled" : ""} data-side="YES" type="button">BOOK ${lbl.yesText}</button>
             <button class="no" ${locked ? "disabled" : ""} data-side="NO" type="button">BOOK ${lbl.noText}</button>
           </div>
           ${master && !closed ? `
             <div class="admin-bar">
-              ${mType === "session" ? `<input class="line-edit" type="number" value="${s.line ?? 0}" style="width:82px" />
+              ${(mType === "session" || mType === "chase") ? `<input class="line-edit" type="number" value="${lineVal}" style="width:82px" />
                 <button class="warn" data-act="wicket-lock" type="button">WICKET LOCK</button>
                 <button class="yes" data-act="save-open" type="button">SAVE &amp; OPEN</button>
                 <input class="run-settle-inp" type="number" placeholder="Final runs" style="width:96px" />
@@ -587,7 +680,7 @@
         stakeInp?.addEventListener("input", () => {
           stakeDrafts.set(s.id, stakeInp.value);
           const n = Number(stakeInp.value) || 0;
-          profitTxt.innerHTML = `YES Profit: <strong>${Math.round(n * Number(s.yesRate || 0.9))}</strong> | NO Profit: <strong>${Math.round(n * Number(s.noRate || 0.9))}</strong>`;
+          profitTxt.innerHTML = `YES Profit: <strong>${Math.round(n * yR)}</strong> | NO Profit: <strong>${Math.round(n * nR)}</strong>`;
         });
         div.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => bookSession(s.id, b.dataset.side, stakeInp?.value)));
 
@@ -598,7 +691,7 @@
           div.querySelector('[data-act="settle-runs"]')?.addEventListener("click", () => {
             const runs = Number(div.querySelector(".run-settle-inp")?.value);
             if (!Number.isFinite(runs)) return log("Final runs daalo");
-            settleSession(s.id, runs > Number(s.line || 0) ? "YES" : "NO", runs);
+            settleSession(s.id, runs > lineVal ? "YES" : "NO", runs);
           });
           div.querySelector('[data-act="suspend"]')?.addEventListener("click", () => updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { status: s.status === "suspended" ? "open" : "suspended" }));
           div.querySelector('[data-act="settle-yes"]')?.addEventListener("click", () => settleSession(s.id, "YES"));
@@ -610,10 +703,13 @@
     }
 
     function renderMyEntries() {
-      const box = document.getElementById("myEntriesList"); box.innerHTML = "";
+      const section = document.getElementById("myEntriesSection"), box = document.getElementById("myEntriesList");
+      box.innerHTML = "";
+      let count = 0;
       sessionsCache.forEach((s) => {
         const list = myEntriesMap.get(s.id) || [];
         list.forEach((e) => {
+          count += 1;
           const palatCheck = canExecutePalat(s, e);
           const div = document.createElement("div"); div.className = "item";
           div.innerHTML = `
@@ -630,6 +726,7 @@
           box.appendChild(div);
         });
       });
+      section.classList.toggle("hidden", count === 0);
     }
 
     function watchUsers() {
@@ -651,7 +748,7 @@
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
-      if (!user) { statusEl.textContent = "Logged out"; authBox.classList.remove("hidden"); appBox.classList.add("hidden"); masterPanel.classList.add("hidden"); return; }
+      if (!user) { clearEntryUnsubs(); statusEl.textContent = "Logged out"; authBox.classList.remove("hidden"); appBox.classList.add("hidden"); masterPanel.classList.add("hidden"); return; }
       authBox.classList.add("hidden"); appBox.classList.remove("hidden"); uidText.textContent = user.uid; statusAppEl.textContent = "Loading profile...";
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
