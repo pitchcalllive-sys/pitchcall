@@ -184,7 +184,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
-      collection, onSnapshot, query, orderBy, limit, runTransaction, serverTimestamp
+      collection, onSnapshot, query, where, orderBy, limit, runTransaction, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const FIREBASE_CONFIG = {
@@ -707,6 +707,7 @@
       box.innerHTML = "";
       let count = 0;
       sessionsCache.forEach((s) => {
+        const isToss = detectMarketType(s) === "toss";
         const list = myEntriesMap.get(s.id) || [];
         list.forEach((e) => {
           count += 1;
@@ -720,7 +721,7 @@
                 ${e.settled ? `<span class="badge b-settled">${e.settleLabel || "SETTLED"} (${e.payout ?? 0})</span>` : ""}
                 <div class="muted">Stake: ${e.coins} | Bhav: ${e.rate} ${e.line !== null && e.line !== undefined ? `| Frozen Line: ${e.line} (#${e.ballSeq ?? 0})` : ""}</div>
               </div>
-              <button class="palat" type="button" ${palatCheck.ok ? "" : "disabled"} title="${palatCheck.reason || ""}">Palat</button>
+              ${isToss ? "" : `<button class="palat" type="button" ${palatCheck.ok ? "" : "disabled"} title="${palatCheck.reason || ""}">Palat</button>`}
             </div>`;
           div.querySelector(".palat")?.addEventListener("click", () => executePalat(s.id, e.id));
           box.appendChild(div);
@@ -740,10 +741,18 @@
 
     function watchLedger() {
       if (unsubLedger) unsubLedger();
-      unsubLedger = onSnapshot(query(collection(db, "ledger"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
-        const rows = snap.docs.map((d) => d.data()), filtered = isMaster() ? rows : rows.filter((r) => r.userId === currentUser.uid);
-        document.getElementById("ledgerBody").innerHTML = filtered.map((r) => `<tr><td class="muted">${r.createdAt?.toDate ? r.createdAt.toDate().toLocaleTimeString() : "-"}</td><td>${r.userName || r.userId}</td><td>${r.type}</td><td>${r.detail || ""}</td><td>${r.delta >= 0 ? "+" : ""}${r.delta ?? 0}</td></tr>`).join("");
-      });
+      const q = isMaster()
+        ? query(collection(db, "ledger"), orderBy("createdAt", "desc"), limit(100))
+        : query(collection(db, "ledger"), where("userId", "==", currentUser.uid), limit(100));
+
+      unsubLedger = onSnapshot(q, (snap) => {
+        const rows = snap.docs
+          .map((d) => d.data())
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        document.getElementById("ledgerBody").innerHTML = rows.map((r) =>
+          `<tr><td class="muted">${r.createdAt?.toDate ? r.createdAt.toDate().toLocaleTimeString() : "-"}</td><td>${r.userName || r.userId}</td><td>${r.type}</td><td>${r.detail || ""}</td><td>${r.delta >= 0 ? "+" : ""}${r.delta ?? 0}</td></tr>`
+        ).join("");
+      }, (err) => log("Ledger error: " + err.message));
     }
 
     onAuthStateChanged(auth, async (user) => {
