@@ -258,6 +258,7 @@
       if (!entry || entry.settled || entry.palated) return { ok: false, reason: "Already settled/palated" };
       const mType = detectMarketType(session);
       if (mType === "toss") return { ok: false, reason: "Toss mein palat band hai" };
+      if (session.allowPalat !== true) return { ok: false, reason: "Master ki permission nahi hai" };
       if (!["chase", "winner", "session"].includes(mType)) return { ok: false, reason: "Palat not allowed" };
       if (session.status !== "open") return { ok: false, reason: "Market LOCKED hai" };
       if (!(safeRate(entry.rate, 0.95) < 1.0)) return { ok: false, reason: "Palat sirf bhav < 1.0 pe" };
@@ -359,7 +360,7 @@
       try {
         await addDoc(collection(db, "matches", activeMatchId, "sessions"), {
           title, marketType, teamA, teamB, line, previousLine: null, ballSeq: 0,
-          yesRate, noRate, unitCoins, status: "open", lastEvent: "INIT", result: null, resultRuns: null, createdAt: serverTimestamp()
+          yesRate, noRate, unitCoins, allowPalat: false, status: "open", lastEvent: "INIT", result: null, resultRuns: null, createdAt: serverTimestamp()
         });
         if (marketType === "session") document.getElementById("sessTitle").value = "";
         log(`${marketType.toUpperCase()} created: ${title} (Line ${line})`);
@@ -433,6 +434,7 @@
           const [sessSnap, entrySnap] = await Promise.all([tx.get(sessRef), tx.get(entryRef)]);
           if (!sessSnap.exists() || !entrySnap.exists()) throw new Error("Entry/Session not found");
           const sess = sessSnap.data(), entry = entrySnap.data();
+          if (detectMarketType(sess) === "toss") throw new Error("Toss mein palat band hai");
           const guard = canExecutePalat(sess, entry);
           if (!guard.ok) throw new Error(guard.reason);
           const total = Number(entry.coins || 0), mainSafe = Math.floor(total / 2), palatActive = total - mainSafe;
@@ -578,7 +580,7 @@
           selectMatch(active[0].id);
         }
         renderMatches();
-      });
+      }, (err) => log("Matches error: " + err.message));
     }
 
     function renderMatches() {
@@ -623,15 +625,19 @@
         }
         sessionsCache.forEach((s) => {
           if (entryUnsubs.has(s.id)) return;
-          const fn = onSnapshot(collection(db, "matches", matchId, "sessions", s.id, "entries"), (eSnap) => {
-            myEntriesMap.set(s.id, eSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.userId === currentUser.uid));
-            renderMyEntries();
-          });
+          const fn = onSnapshot(
+            collection(db, "matches", matchId, "sessions", s.id, "entries"),
+            (eSnap) => {
+              myEntriesMap.set(s.id, eSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.userId === currentUser.uid));
+              renderMyEntries();
+            },
+            (err) => log(`Entries error (${s.id}): ` + err.message)
+          );
           entryUnsubs.set(s.id, fn);
         });
         renderSessions();
         renderMyEntries();
-      });
+      }, (err) => log("Sessions error: " + err.message));
     }
 
     function renderSessions() {
@@ -652,6 +658,7 @@
               <strong>${s.title}</strong>
               <span class="badge b-market">${lbl.badge}</span>
               <span class="badge b-${s.status}">${s.status}</span>
+              ${mType !== "toss" ? `<span class="badge ${s.allowPalat === true ? "b-open" : "b-suspended"}">Palat ${s.allowPalat === true ? "ON" : "OFF"}</span>` : ""}
               ${s.result ? `<span class="badge b-settled">RES: ${s.resultRuns ?? s.result}</span>` : ""}
               <div class="muted">${lbl.hint} | Min ${MIN_STAKE}</div>
             </div>
@@ -669,6 +676,7 @@
                 <button class="yes" data-act="save-open" type="button">SAVE &amp; OPEN</button>
                 <input class="run-settle-inp" type="number" placeholder="Final runs" style="width:96px" />
                 <button class="ghost" data-act="settle-runs" type="button">Settle Runs</button>` : ""}
+              ${mType !== "toss" ? `<button class="ghost" data-act="toggle-palat" type="button">${s.allowPalat === true ? "Palat: ON" : "Palat: OFF"}</button>` : ""}
               <button class="ghost" data-act="suspend" type="button">${s.status === "suspended" ? "Open" : "Suspend"}</button>
               <button class="ghost" data-act="settle-yes" type="button">Settle ${lbl.yesText}</button>
               <button class="ghost" data-act="settle-no" type="button">Settle ${lbl.noText}</button>
@@ -693,6 +701,11 @@
             if (!Number.isFinite(runs)) return log("Final runs daalo");
             settleSession(s.id, runs > lineVal ? "YES" : "NO", runs);
           });
+          div.querySelector('[data-act="toggle-palat"]')?.addEventListener("click", async () => {
+            const nextVal = s.allowPalat !== true;
+            await updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { allowPalat: nextVal });
+            log(`Palat ${nextVal ? "ON" : "OFF"} for ${s.title}`);
+          });
           div.querySelector('[data-act="suspend"]')?.addEventListener("click", () => updateDoc(doc(db, "matches", activeMatchId, "sessions", s.id), { status: s.status === "suspended" ? "open" : "suspended" }));
           div.querySelector('[data-act="settle-yes"]')?.addEventListener("click", () => settleSession(s.id, "YES"));
           div.querySelector('[data-act="settle-no"]')?.addEventListener("click", () => settleSession(s.id, "NO"));
@@ -708,6 +721,7 @@
       let count = 0;
       sessionsCache.forEach((s) => {
         const isToss = detectMarketType(s) === "toss";
+        const showPalatBtn = !isToss && s.allowPalat === true;
         const list = myEntriesMap.get(s.id) || [];
         list.forEach((e) => {
           count += 1;
@@ -721,7 +735,7 @@
                 ${e.settled ? `<span class="badge b-settled">${e.settleLabel || "SETTLED"} (${e.payout ?? 0})</span>` : ""}
                 <div class="muted">Stake: ${e.coins} | Bhav: ${e.rate} ${e.line !== null && e.line !== undefined ? `| Frozen Line: ${e.line} (#${e.ballSeq ?? 0})` : ""}</div>
               </div>
-              ${isToss ? "" : `<button class="palat" type="button" ${palatCheck.ok ? "" : "disabled"} title="${palatCheck.reason || ""}">Palat</button>`}
+              ${showPalatBtn ? `<button class="palat" type="button" ${palatCheck.ok ? "" : "disabled"} title="${palatCheck.reason || ""}">Palat</button>` : ""}
             </div>`;
           div.querySelector(".palat")?.addEventListener("click", () => executePalat(s.id, e.id));
           box.appendChild(div);
@@ -736,11 +750,12 @@
         usersCache = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
         document.getElementById("usersBody").innerHTML = usersCache.map((u) => `<tr><td>${u.name || "-"}</td><td>${u.loginId || u.authEmail || u.uid}</td><td>${u.role || "player"}</td><td>${u.uid === MASTER_UID || u.role === "master" ? "∞" : (u.coins ?? 0)}</td></tr>`).join("");
         document.getElementById("adjustUserSelect").innerHTML = usersCache.filter((u) => u.uid !== MASTER_UID && (u.role || "").toLowerCase() !== "master").map((u) => `<option value="${u.uid}">${u.name || u.loginId || u.uid} (${u.coins ?? 0})</option>`).join("");
-      });
+      }, (err) => log("Users error: " + err.message));
     }
 
     function watchLedger() {
       if (unsubLedger) unsubLedger();
+      if (!currentUser) return;
       const q = isMaster()
         ? query(collection(db, "ledger"), orderBy("createdAt", "desc"), limit(100))
         : query(collection(db, "ledger"), where("userId", "==", currentUser.uid), limit(100));
