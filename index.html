@@ -183,7 +183,7 @@
       onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
+      getFirestore, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
       collection, onSnapshot, query, where, orderBy, limit, runTransaction, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -203,7 +203,7 @@
     const logEl = document.getElementById("log"), authLogEl = document.getElementById("authLog");
 
     let currentUser = null, currentProfile = null, activeMatchId = null, matchesCache = [], usersCache = [], sessionsCache = [];
-    let unsubMatches = null, unsubSessions = null, unsubLedger = null, unsubUsers = null, entryUnsubs = new Map(), lastLogKey = "";
+    let unsubProfile = null, unsubMatches = null, unsubSessions = null, unsubLedger = null, unsubUsers = null, entryUnsubs = new Map(), lastLogKey = "";
     let showArchived = false, showClosed = false;
     const stakeDrafts = new Map(), myEntriesMap = new Map();
 
@@ -456,6 +456,7 @@
 
           tx.update(entryRef, {
             palated: true,
+            palatFromSide: entry.side,
             side: oppSide,
             rate: oppRate,
             coins: activeStake,
@@ -475,7 +476,7 @@
             userId: targetUid,
             userName: entry.userName || uData.name || uData.loginId || targetUid,
             type: "PALAT_OVERRIDE",
-            detail: `${sess.title} -> ONLY ${oppSide} @ ${oppRate} (Active ${activeStake}, Refund ${refundNow})`,
+            detail: `${sess.title} [${entry.side} -> ${oppSide} @ ${oppRate}] (Active ${activeStake}, Refund ${refundNow})`,
             delta: refundNow,
             createdAt: serverTimestamp()
           });
@@ -484,17 +485,41 @@
       } catch (err) { log("Palat error: " + err.message); }
     }
 
-    function calcEntryPayout(entry, result, resultRuns) {
-      const total = Number(entry.coins || 0), rate = safeRate(entry.rate, 0.9);
+    function calcEntryPayout(entry, result, resultRuns = null) {
+      const total = Number(entry.coins || 0);
+      const rate = safeRate(entry.rate, 0.9);
       const mType = entry.marketType || "session";
-      let outcomeSide = result;
-      if ((mType === "session" || mType === "chase") && Number.isFinite(Number(resultRuns)) && Number.isFinite(Number(entry.line))) {
-        if (Number(resultRuns) === Number(entry.line)) return { payout: total, delta: 0, label: "PUSH_LINE" };
-        outcomeSide = Number(resultRuns) > Number(entry.line) ? "YES" : "NO";
+
+      let outcomeSide = String(result || "").toUpperCase();
+
+      // Sirf tab runs-based outcome lo jab resultRuns explicitly number diya gaya ho
+      if (
+        (mType === "session" || mType === "chase") &&
+        resultRuns !== null &&
+        resultRuns !== undefined &&
+        resultRuns !== "" &&
+        Number.isFinite(Number(resultRuns)) &&
+        entry.line !== null &&
+        entry.line !== undefined &&
+        Number.isFinite(Number(entry.line))
+      ) {
+        const runsNum = Number(resultRuns);
+        const lineNum = Number(entry.line);
+        if (runsNum === lineNum) {
+          return { payout: total, delta: 0, label: "PUSH_LINE" };
+        }
+        outcomeSide = runsNum > lineNum ? "YES" : "NO";
       }
-      const won = entry.side === outcomeSide;
+
+      const entrySide = String(entry.side || "").toUpperCase();
+      const won = entrySide === outcomeSide;
       const profit = Math.round(total * rate);
-      return { payout: won ? total + profit : 0, delta: won ? profit : -total, label: won ? "WIN" : "LOSS" };
+
+      return {
+        payout: won ? total + profit : 0,
+        delta: won ? profit : -total,
+        label: won ? "WIN" : "LOSS"
+      };
     }
 
     async function settleSession(sessionId, result, resultRuns = null) {
@@ -523,7 +548,8 @@
             }
             tx.set(doc(collection(db, "ledger")), {
               userId: e.userId, userName: e.userName || e.userId, type: `${label}_${mType}`,
-              detail: `${sData.title}${resultRuns !== null ? ` (${resultRuns} runs vs ${e.line ?? "-"})` : ` -> ${result}`}`, delta, createdAt: serverTimestamp()
+              detail: `${sData.title} [${e.side} @ ${e.rate}]${resultRuns !== null && resultRuns !== undefined ? ` (${resultRuns} runs vs ${e.line ?? "-"})` : ` -> ${result}`}`,
+              delta, createdAt: serverTimestamp()
             });
           }
           tx.update(sessRef, { status: "settled", result, resultRuns, settledAt: serverTimestamp() });
@@ -826,26 +852,50 @@
       }, (err) => log("Ledger error: " + err.message));
     }
 
-    onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, (user) => {
       currentUser = user;
-      if (!user) { clearEntryUnsubs(); statusEl.textContent = "Logged out"; authBox.classList.remove("hidden"); appBox.classList.add("hidden"); masterPanel.classList.add("hidden"); return; }
-      authBox.classList.add("hidden"); appBox.classList.remove("hidden"); uidText.textContent = user.uid; statusAppEl.textContent = "Loading profile...";
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
+      if (unsubProfile) { unsubProfile(); unsubProfile = null; }
+      if (!user) {
+        clearEntryUnsubs();
+        currentProfile = null;
+        statusEl.textContent = "Logged out";
+        authBox.classList.remove("hidden");
+        appBox.classList.add("hidden");
+        masterPanel.classList.add("hidden");
+        return;
+      }
+      authBox.classList.add("hidden");
+      appBox.classList.remove("hidden");
+      uidText.textContent = user.uid;
+      statusAppEl.textContent = "Loading profile...";
+
+      let startedWatchers = false;
+      unsubProfile = onSnapshot(doc(db, "users", user.uid), (snap) => {
         if (!snap.exists()) {
           currentProfile = { role: user.uid === MASTER_UID ? "master" : "player", coins: 0 };
-          roleText.textContent = currentProfile.role; coinsText.textContent = user.uid === MASTER_UID ? "∞" : "0";
-          statusAppEl.textContent = "Profile missing in Firestore"; log("users doc nahi mila UID ke liye: " + user.uid);
+          roleText.textContent = currentProfile.role;
+          coinsText.textContent = user.uid === MASTER_UID ? "∞" : "0";
+          statusAppEl.textContent = "Profile missing in Firestore";
+          log("users doc nahi mila UID ke liye: " + user.uid);
         } else {
-          currentProfile = snap.data(); const master = isMaster();
-          roleText.textContent = currentProfile.role || "player"; coinsText.textContent = master ? "∞" : (currentProfile.coins ?? 0);
+          currentProfile = snap.data();
+          const master = isMaster();
+          roleText.textContent = currentProfile.role || "player";
+          coinsText.textContent = master ? "∞" : (currentProfile.coins ?? 0);
           statusAppEl.textContent = "Ready";
           document.querySelectorAll(".master-only").forEach((n) => n.classList.toggle("hidden", !master));
           masterPanel.classList.toggle("hidden", !master);
-          if (master) watchUsers();
+          if (master && !unsubUsers) watchUsers();
         }
-        watchMatches(); watchLedger();
-      } catch (err) { statusAppEl.textContent = "Profile error"; log("Firestore read error: " + err.message); }
+        if (!startedWatchers) {
+          startedWatchers = true;
+          watchMatches();
+          watchLedger();
+        }
+      }, (err) => {
+        statusAppEl.textContent = "Profile error";
+        log("Firestore read error: " + err.message);
+      });
     });
   </script>
 </body>
